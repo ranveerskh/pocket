@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {cleanPreferences,mergePreferences} from '../src/sync-preferences.ts';
+import {cleanPreferences,mergePreferences,parsePodTarget,preferredRunPodBase} from '../src/sync-preferences.ts';
 import {mergeSync,pairKeys,newPairCode,sealSnapshot,openSnapshot} from '../src/device-sync-model.ts';
 const now=Date.now(),base='https://sample-8188.proxy.runpod.net',token='a'.repeat(64);
 const first=cleanPreferences({connection:{value:base,at:now-10},ai:{value:token,at:now-10}});
@@ -18,3 +18,14 @@ assert.deepEqual(merged.snapshot.preferences,newer);
 console.log('Shared preferences verified: encrypted token and connection, URL/token validation, latest change wins, and stable sync round trip.');
 
 const controls=cleanPreferences({pods:{value:'b'.repeat(64),at:now}});assert.equal(controls.pods.value,'b'.repeat(64));assert.deepEqual(cleanPreferences({pods:{value:'rpa-plain-secret',at:now}}),{});console.log('Pod access sync verified: only private capability tokens are accepted, never raw API keys.');
+
+const target={access:token,id:'migrated-pod',port:8188};
+const targets=cleanPreferences({pods:{value:token,at:now-20},connection:{value:base,at:now-10},podTarget:{value:JSON.stringify(target),at:now}});
+assert.equal(parsePodTarget(targets.podTarget.value).id,'migrated-pod');
+assert.equal(preferredRunPodBase(targets),'https://migrated-pod-8188.proxy.runpod.net','A recent paired selection outranks an old connected URL');
+assert.equal(preferredRunPodBase({...targets,connection:{value:base,at:now+1}}),base,'A later manual connection still wins');
+assert.equal(preferredRunPodBase({...targets,pods:{value:'b'.repeat(64),at:now}}),base,'Selection from another credential never changes connection');
+for(const change of [{port:0},{port:65536},{port:'8188'},{id:'../evil'},{access:'raw-api-key'}])assert.deepEqual(cleanPreferences({podTarget:{value:JSON.stringify({...target,...change}),at:now}}),{});
+assert.equal(mergePreferences(targets,{podTarget:{value:JSON.stringify({...target,id:'oldpod'}),at:now-1}}).podTarget.value,targets.podTarget.value);
+const targetEnvelope=await sealSnapshot({...snapshot,preferences:targets},key);assert.ok(!targetEnvelope.includes(token));assert.deepEqual((await openSnapshot(targetEnvelope,key)).preferences,targets);
+console.log('Pod target verified: encrypted round trip, validation, credential ownership and stale URL protection.');

@@ -1,4 +1,4 @@
-import {readPreferences,mergePreferences,applyPreferences} from './sync-preferences';
+import {readPreferences,mergePreferences,applyPreferences,preferredRunPodBase} from './sync-preferences';
 import {readDeviceDeletions} from './device-deletions';
 import {deviceResetting} from './reset-state';
 import {localStorage,isLocal} from './local-mode';
@@ -123,7 +123,7 @@ export function useDeviceSync(vault: ReturnType<typeof useGalleryStore>,localOpt
         setPairing(next);
         current.current = next;
         if(isLocal&&options.current?.base!==base)options.current?.onConnection(base);
-        if(!isLocal){const prefs=applyPreferences(merged.snapshot.preferences||{});if(prefs.connection&&options.current?.base!==prefs.connection.value)options.current?.onConnection(prefs.connection.value);}
+        if(!isLocal){const prefs=applyPreferences(merged.snapshot.preferences||{});const address=preferredRunPodBase(prefs);if(address&&options.current?.base!==address)options.current?.onConnection(address);}
         setLast(Date.now());
         setStatus(hasLocalUpdates ? 'Local changes will be picked up on the next sync.' : isLocal&&merged.hidden.length&&!local.protectedGallery?'Projects are up to date. Set a Hidden-folder PIN on this device to open synced hidden items.':'Projects are up to date.');
         return true;

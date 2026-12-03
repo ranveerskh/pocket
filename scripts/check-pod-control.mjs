@@ -33,12 +33,47 @@ const browserStorage=new Map([['pocket-pod-token',access]]),readyCalls=[];let ho
 const react={useRef:value=>{const i=cursor++;return values[i]??(values[i]={current:value});},useState:init=>{const i=cursor++;if(!(i in values))values[i]=typeof init==='function'?init():init;return[values[i],next=>{values[i]=typeof next==='function'?next(values[i]):next;}];},useEffect:(effect,deps)=>{const i=cursor++;if(!dependencies[i]||deps.some((v,j)=>v!==dependencies[i][j])){dependencies[i]=deps;effects.push(()=>{cleanups[i]?.();cleanups[i]=effect();});}}};
 const window=new EventTarget(),document=new EventTarget();document.hidden=false;
 const clientFetch=async(url,init={})=>{hookCalls.push({url,method:init.method,body:init.body});if(url==='/api/comfy'){assert.equal(JSON.parse(init.body).action,'ready');return Response.json({ready:true});}return scope.exports.default(new Request('https://studio.test'+url,{...init,headers:{...init.headers,origin:'https://studio.test'}}));};
-const clientScope={exports:{},require:name=>name==='react'?react:name==='./local-mode'?{isLocal:false,localStorage:{getItem:k=>browserStorage.get(k)||null,setItem:(k,v)=>browserStorage.set(k,v)}}:name==='./sync-preferences'?{sharePreference:()=>{}}:{},window,document,fetch:clientFetch,crypto:webcrypto,AbortSignal,setInterval:()=>1,clearInterval:()=>{},Event,Date};
+const storage={getItem:k=>browserStorage.get(k)||null,setItem:(k,v)=>browserStorage.set(k,v)};
+const prefScope={exports:{},require:()=>({localStorage:storage}),window,Event,Date};
+vm.runInNewContext(ts.transpile(fs.readFileSync('src/sync-preferences.ts','utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}),prefScope);
+const clientScope={exports:{},require:name=>name==='react'?react:name==='./local-mode'?{isLocal:false,localStorage:{getItem:k=>browserStorage.get(k)||null,setItem:(k,v)=>browserStorage.set(k,v)}}:name==='./sync-preferences'?prefScope.exports:{},window,document,fetch:clientFetch,crypto:webcrypto,AbortSignal,setInterval:()=>1,clearInterval:()=>{},Event,Date};
 vm.runInNewContext(ts.transpile(fs.readFileSync('src/PodControls.tsx','utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}),clientScope);
-function render(){cursor=0;const result=clientScope.exports.usePodControls({base:'',visible:true,onReady:base=>readyCalls.push(base),onStopped:()=>{}});for(const run of effects.splice(0))run();return result;}
+let clientOptions={};
+function render(){cursor=0;const result=clientScope.exports.usePodControls({base:'',visible:true,onReady:base=>readyCalls.push(base),onStopped:()=>{},...clientOptions});for(const run of effects.splice(0))run();return result;}
 const settle=async()=>{for(let i=0;i<10;i++)await new Promise(resolve=>setTimeout(resolve,5));};
 let controls=render();await settle();controls=render();assert.equal(controls.selected,'abc123');assert.ok(hookCalls.every(c=>c.method==='GET'),'Mount never changes power');await controls.action('start');controls=render();await settle();controls=render();assert.equal(readyCalls[0],'https://abc123-8188.proxy.runpod.net');assert.equal(hookCalls.filter(c=>c.method==='POST'&&c.url.includes('pod-control')).length,1);assert.ok(hookCalls.every(c=>!c.body||!['generate','bulk','resume'].includes(JSON.parse(c.body).action)),'Auto-connect never resumes or generates shots');
 console.log('Client power flow verified: read-only mount, explicit Start, readiness auto-connect and no automatic generation.');
+assert.equal(prefScope.exports.readPreferences().pods.value,access,'Previously saved API access is shared automatically');
+// A replacement discovered after migration reconnects without pasting its URL.
+const originalClientFetch=clientScope.fetch;
+let listed=[{id:'newpod',name:'Migrated GPU',status:'RUNNING',actions:['stop'],gpu:'RTX 5090',ports:['8188/http']}];
+clientScope.fetch=async(url,init={})=>{
+ if(url==='/api/comfy'){hookCalls.push({url,method:init.method,body:init.body});return Response.json({ready:true});}
+ if(url.includes('pod-control')&&init.method==='GET'&&!url.includes('account=')){
+  const id=new URL('https://studio.test'+url).searchParams.get('pod');
+  return Response.json(id?{configured:true,pod:listed.find(p=>p.id===id),watch:null}:{configured:true,pods:listed});
+ }
+ return originalClientFetch(url,init);
+};
+await controls.refresh();controls=render();await settle();controls=render();await settle();controls=render();
+assert.equal(controls.selected,'newpod');assert.equal(readyCalls.at(-1),'https://newpod-8188.proxy.runpod.net','Replacement URL is derived and connected');
+listed.push({id:'otherpod',name:'Other GPU',status:'RUNNING',actions:['stop'],gpu:'RTX 5090',ports:['8000/http']});
+await controls.refresh();controls=render();controls.choose('otherpod');controls=render();await settle();controls=render();await settle();
+assert.equal(readyCalls.at(-1),'https://otherpod-8188.proxy.runpod.net','Explicit pod selection connects');
+controls.choosePort('8000');controls=render();await settle();controls=render();await settle();
+assert.equal(readyCalls.at(-1),'https://otherpod-8000.proxy.runpod.net');
+assert.equal(JSON.parse(prefScope.exports.readPreferences().podTarget.value).port,8000,'Port selection is shared');
+prefScope.exports.sharePreference('podTarget',JSON.stringify({access,id:'newpod',port:8188}));
+controls=render();await settle();controls=render();await settle();controls=render();
+assert.equal(controls.selected,'newpod','Paired device selection is applied');assert.equal(readyCalls.at(-1),'https://newpod-8188.proxy.runpod.net');
+clientOptions={enabled:false};controls=render();const disabledReadyCount=readyCalls.length;controls.choose('otherpod');controls=render();await settle();controls=render();
+assert.equal(readyCalls.length,disabledReadyCount,'Quick connect OFF prevents automatic connections');
+clientOptions={enabled:true};controls=render();await settle();controls=render();await settle();
+assert.equal(readyCalls.at(-1),'https://otherpod-8188.proxy.runpod.net','Quick connect ON restores selected pod');
+clientOptions={enabled:false};controls=render();controls=render();clientOptions={enabled:true};controls=render();await settle();controls=render();await settle();assert.equal(readyCalls.length,disabledReadyCount+2,'Off then On retries the same pod');
+assert.equal(hookCalls.filter(c=>c.method==='POST'&&c.url.includes('pod-control')).length,1,'Migration discovery, selection and pairing never power or create pods');
+console.log('Migration/reconnect verified: replaced pod, explicit selection, custom port, encrypted paired target, existing access seeding and Quick connect OFF.');
+
 
 // Background worker tests use only the server; no mounted app, timers or browser.
 const worker=watcherScope.exports;
