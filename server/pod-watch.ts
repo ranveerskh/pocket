@@ -11,12 +11,12 @@ export async function readPodKey(access:string){
  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(saved.iv)},cipher,new Uint8Array(saved.data)));
 }
 export async function podAPI(key:string,path:string,method='GET',body?:object){
- const r=await fetch('https://api.runpod.io/v2'+path,{method,headers:{Authorization:'Bearer '+key,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(5000),redirect:'error'});
- if(!r.ok)throw Error('RunPod request failed ('+r.status+').');return r.json();
+ const r=await fetch('https://api.runpod.io/v2'+path,{method,headers:{Authorization:'Bearer '+key,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(5000),redirect:'manual'});
+ if(!r.ok)throw Error('RunPod request failed ('+r.status+').');return r.json() as Promise<any>;
 }
 export async function comfyRead(pod:string,port:number,path:string){
  if(!/^[a-z0-9-]+$/.test(pod)||!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid pod address.');
- const r=await fetch('https://'+pod+'-'+port+'.proxy.runpod.net'+path,{signal:AbortSignal.timeout(4000),redirect:'error'});if(!r.ok)throw Error('ComfyUI unavailable. Auto-stop will retry.');return r.json();
+ const r=await fetch('https://'+pod+'-'+port+'.proxy.runpod.net'+path,{signal:AbortSignal.timeout(4000),redirect:'manual'});if(!r.ok)throw Error('ComfyUI unavailable. Auto-stop will retry.');return r.json() as Promise<any>;
 }
 export function queueIds(q:any):string[]{
  if(!Array.isArray(q?.queue_running)||!Array.isArray(q?.queue_pending))throw Error('Queue status unavailable.');

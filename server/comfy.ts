@@ -10,7 +10,16 @@ export function runpodURL(value: string) {
 }
 export async function upstream(base: string, path: string, init: RequestInit = {}) {
   const controller = new AbortController(); const timer = setTimeout(()=>controller.abort(),25000);
-  try { return await fetch(runpodURL(base) + path, {...init, redirect: 'error', signal:controller.signal}); } finally { clearTimeout(timer); }
+  try {
+    // Workers does not support redirect: 'error'. Manual mode plus an explicit
+    // rejection preserves the same no-redirect policy on both deployment hosts.
+    const response = await fetch(runpodURL(base) + path, {...init, redirect: 'manual', signal:controller.signal});
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      throw new Error('ComfyUI redirected the request. Check the original pod address.');
+    }
+    return response;
+  } finally { clearTimeout(timer); }
 }
 export async function jsonUp(base: string, path: string, init: RequestInit = {}) {
   const r = await upstream(base, path, init); const raw = await r.text(); let data: any;

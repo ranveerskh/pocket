@@ -1,6 +1,10 @@
 node_modules/
 dist/
 .netlify/
+.wrangler/
+.cloudflare-build/
+.dev.vars
+.dev.vars.*
 .env
 .env.*
 !.env.example

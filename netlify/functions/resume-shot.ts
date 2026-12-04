@@ -20,7 +20,7 @@ export default async function resume(req:Request){
  if(!claimed.modified)throw Error('Another device is resuming this shot. Retry shortly to recover its status.');
  try{
  const response=await upstream(base,'/prompt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:graph,client_id:crypto.randomUUID(),extra_data:{pocket_resume_from:p.id,pocket_submitted_at:Date.now(),...(p.batchId?{pocket_batch_id:p.batchId,pocket_item_index:p.batchIndex}:{})}})});
- const result=await response.json();if(!response.ok){if(response.status>=400&&response.status<500)await store.delete(key);throw Error(typeof result.error==='string'?result.error:result.error?.message||'ComfyUI rejected this workflow. Check models and reference files.');}
+ const result:any=await response.json();if(!response.ok){if(response.status>=400&&response.status<500)await store.delete(key);throw Error(typeof result.error==='string'?result.error:result.error?.message||'ComfyUI rejected this workflow. Check models and reference files.');}
  if(typeof result.prompt_id!=='string')throw Error('ComfyUI did not confirm the resumed shot.');
  await store.setJSON(key,{id:result.prompt_id});return Response.json({id:result.prompt_id},{headers});
  }catch(error){

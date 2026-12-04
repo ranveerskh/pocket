@@ -1,10 +1,111 @@
-# Pocket Studio — GitHub + Netlify
+# Pocket Studio — RunPod edition
 
 Phone-friendly ComfyUI interface with **MiniMax H3 video** and **Z-Image Turbo images**. Your laptop can stay off after deploying. RunPod/ComfyUI is needed for generation and the first device copy; saved device media plays without the pod.
 
 **Current release: V8.** The device-storage and hidden-only PIN behavior below supersedes historical release notes.
 
-## Deploy
+## Deploy to Cloudflare Workers
+
+Use **`ranveerskh/pocket`**, branch **`main`**, repository root. This is the
+RunPod app; `ranveerskh/pslocal` is independent. The full Worker backend is
+required: deploying only `dist` as a static site will not work.
+
+In Cloudflare Workers & Pages, connect the `pocket` repository to a **Worker**:
+
+| Setting | Value |
+| --- | --- |
+| Worker name | `pocket` |
+| Root directory | repository root |
+| Build command | `npm run build && npm run check:cloudflare` |
+| Deploy command | `npx wrangler deploy` |
+| Node version | `24` (`NODE_VERSION` build variable if needed) |
+
+For an existing Worker with a different name, match `wrangler.jsonc`'s `name`
+to that exact Worker before deploying. Do not point this build at the PS Local
+Worker. The config includes the static asset binding, SQLite Durable Object
+binding/migration, runtime entrypoint and one-minute Cron Trigger. No database
+IDs or account API keys belong in the repository. Enter the RunPod/OpenAI keys
+in the app's Settings, as before; saved server credentials remain encrypted.
+
+For CLI deployment, authenticate Wrangler locally, then run:
+
+```sh
+npm ci
+npm run deploy:cloudflare
+```
+
+Local validation (no Cloudflare account, paid pod or API key needed):
+
+```sh
+npm ci
+npm run build:cloudflare
+npm run test:cloudflare
+npm run test:pod-control
+npm run test:runpod-settings
+npm run test:queue-pause
+```
+
+`build:cloudflare` builds the UI, checks Worker types and bundles Wrangler with
+`--dry-run`; it does not publish. `test:cloudflare` uses that bundle in a local
+Workers runtime with SQLite storage. All outbound RunPod/OpenAI traffic is
+mocked and unexpected outbound requests are blocked. `npm run dev:cloudflare`
+serves the already-built app locally.
+
+### What runs on Cloudflare
+
+The Worker routes `/api/comfy`, `/api/media`, and the existing
+`/.netlify/functions/{pod-control,device-sync,device-pairing,resume-shot,prompt-assistant}`
+paths locally. Those URL names remain for compatibility; they do **not** call
+Netlify. Wrangler aliases the handlers' storage imports to a SQLite Durable
+Object adapter. Atomic revision checks preserve sync conflict detection,
+single-use pairing approvals, resume receipts, usage totals and auto-stop
+leases. AsyncLocalStorage isolates bindings for concurrent invocations.
+
+The scheduled handler reuses the existing server auto-stop logic, including
+two idle checks at least 60 seconds apart, final live queue verification,
+bounded submission holds and duplicate-stop protection. It runs without an
+open browser. Unknown/offline queues cannot trigger a stop. There is no public
+scheduler endpoint and no new browser polling. Cron configuration may take up
+to 15 minutes to propagate after deployment. Verify the deployed Cron Trigger
+in the dashboard before relying on background auto-stop.
+
+To make production accessible without Cloudflare sign-in, use the Worker's
+Access settings: **Previews only** keeps preview authentication while leaving
+production public, provided no other account/hostname Access rule protects it.
+Alternatively remove Worker-specific Access if previews should also be public.
+
+### Moving from the old origin
+
+- Netlify and Cloudflare have separate server stores. Browser galleries,
+  downloads, PIN-protected data, settings and keys also belong to their origin;
+  this deployment does not automatically copy or erase them.
+- Before switching, export needed projects from the old app. Project ZIPs
+  exclude Hidden items and saved character presets, so preserve those
+  separately. Import the projects on the new origin and reconnect needed
+  media/references to their **original** pod where those files still exist.
+  Never replace all historical pod URLs with the latest pod address.
+- Re-enter API keys in the **new app's Settings** and pair devices on the new
+  origin. An old pairing room does not migrate automatically. The Netlify
+  app/backend remain available; no existing credentials or watches are deleted
+  by this code change.
+- While moving an active queue, use only one host to manage auto-stop for that
+  pod. Review and turn off the old host's watch yourself before enabling the
+  new one. Do not delete the old pod/volume to migrate the app.
+- Verify production page access, ComfyUI connection, saved pod discovery, media
+  and pairing after deployment. Local mocked tests cannot verify the actual
+  deployed version, Access policies, Cron Trigger activation or current pod
+  readiness. A paid live power/generation test requires a separate explicit
+  user action.
+
+The existing Netlify deployment remains supported. The frontend build and
+Netlify configuration do not enable device sync in PS Local or change either
+app's identity.
+
+Cloudflare references: [Static asset routing](https://developers.cloudflare.com/workers/static-assets/binding/),
+[SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/),
+[Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/).
+
+## Deploy to Netlify
 
 1. Extract the ZIP. Create a GitHub repository and upload **all the files inside the extracted folder**. `package.json`, `netlify.toml`, `index.html`, `src/`, `server/`, `netlify/` and `scripts/` must sit at the repository root, not inside another nested folder.
 2. In Netlify, import the GitHub repository as a new project.
