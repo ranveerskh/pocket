@@ -1,4 +1,4 @@
-import {mediaURL as resolveMediaURL, isLocal} from './local-mode';
+import {mediaURL as resolveMediaURL, isLocal} from './local-mode.ts';
 export type Character={id:string;name:string;base:string;image?:string;audio?:string;audioSeconds?:number};
 export type References={images:{path:string;name:string}[];audios:{path:string;name:string;seconds:number}[]};
 // Keep saved choices for each pod separate; stale choices must not block this pod.

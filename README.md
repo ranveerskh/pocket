@@ -128,6 +128,45 @@ Use the ComfyUI proxy URL, such as `https://YOUR-POD-8188.proxy.runpod.net`. Do 
 
 Actual video duration can be slightly longer than requested because the uploaded workflow rounds to the model's frame blocks. Progress shows queue/running status, not a guessed percentage.
 
+## References kept on this device
+
+New character photos and voices are saved to this browser's IndexedDB **before**
+uploading to ComfyUI. A failed upload keeps the device copy. A failed device
+write stops the upload and reports an error; it never claims the file is
+protected when storage is full. New character and multiple-photo forms also
+work with the pod disconnected: use **Save on device**, then upload later.
+
+In Character references, expand **On this device**:
+
+- **Save current references to device** downloads older photo/voice originals
+  from the current pod while those files still exist. An unavailable photo or
+  voice is reported as a failure, not as a completed device copy.
+- After connecting a replacement pod, **Upload all to this pod** restores the
+  saved cast. Each device copy also has **Upload to this pod** and an editable
+  name. Uploading to another pod creates a separate per-pod reference record;
+  it does not rewrite historical job or reference origins. An explicit
+  **Re-upload to this pod** replaces only that pod's reference paths.
+- Device previews use the saved photos/voices even when the original pod is
+  off. Names and voice durations are retained. Each shot still supports up to
+  three characters with the existing Picture/Audio ordering and CHARACTERS line.
+- Removing a saved character from the current pod's list keeps its device copy.
+  **Remove device copy** deletes only that browser copy; it never deletes pod
+  originals or gallery creations.
+
+Files are local to the device **and app origin**. Pairing shares existing
+reference records, not these photo/voice bytes. They do not automatically move
+between Netlify and Cloudflare or to another phone. Clearing website data,
+browser storage eviction or **Erase this device's app data** can remove them;
+keep original reference files in Photos/Files too. Project ZIP exports still
+exclude character presets. Files already lost from a removed pod cannot be
+recovered without a surviving original/device copy.
+
+The reference store is added by a versioned upgrade to the existing device
+media database, preserving gallery media and the current Local/RunPod storage
+separation. There is no extra sync or API polling. Tests:
+`npm run test:references` (including IndexedDB upgrade, durability and migration
+checks with mocked pod traffic).
+
 ## Required model files
 
 Install the nodes from your uploaded workflows. The app does not download models. Paths below are relative to `ComfyUI/models/`; filenames must match.
