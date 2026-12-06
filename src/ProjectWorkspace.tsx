@@ -88,6 +88,8 @@ export default function ProjectWorkspace(p: Props) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState('');
   const [timingSelection,setTimingSelection]=useState('');
+  const [actionsFor,setActionsFor]=useState('');
+  const actionsDialog=useRef<HTMLElement>(null);
   const timingDialog=useRef<HTMLElement>(null);
   const [mobileComposer, setMobileComposer] = useState(false);
   const [pauseBatch,setPauseBatch]=useState('');
@@ -107,6 +109,14 @@ export default function ProjectWorkspace(p: Props) {
   const preview = useRef<HTMLElement>(null);
   const closePreviewRef=useRef<()=>void>(()=>{});
   const items = useMemo(() => galleryItems(p.jobs, p.folder || 'unfiled','all','',sort), [p.jobs, p.folder, sort]);
+  const actionJob=items.find(job=>jobKey(job)===actionsFor&&!ACTIVE.has(job.state)&&!['pausing','resuming'].includes(job.state));
+  useEffect(()=>{
+    if(!actionJob)return;
+    const previous=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';actionsDialog.current?.querySelector<HTMLElement>('button')?.focus({preventScroll:true});
+    const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setActionsFor('');if(e.key==='Tab'){const buttons=Array.from(actionsDialog.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')||[]),first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};
+    window.addEventListener('keydown',key);return()=>{document.body.style.overflow=overflow;window.removeEventListener('keydown',key);previous?.focus({preventScroll:true});};
+  },[actionJob?.id]);
   const pauseItems=items.filter(j=>!pauseBatch||j.batchId===pauseBatch);
   const pauseBatches=[...new Set(items.filter(j=>j.batchId).map(j=>j.batchId!))];
   const queue = useMemo(() => items.filter(job => ACTIVE.has(job.state)), [items]);
@@ -138,6 +148,7 @@ export default function ProjectWorkspace(p: Props) {
     const position = scrollPositions.get(p.folder);
     setLimit(position?.limit ?? PAGE_SIZE);
     setSelected('');
+    setActionsFor('');
     setFilter('scenes');
     const frame = requestAnimationFrame(() => {
       if (feed.current) feed.current.scrollTop = position?.top ?? 0;
@@ -281,7 +292,7 @@ export default function ProjectWorkspace(p: Props) {
                   <Square size={12}/>Stop
                 </button>}
                 </div>
-                {!ACTIVE.has(job.state)&&job.state!=='pausing'&&job.state!=='resuming'&&<details className="shot-more"><summary aria-label={'More actions for '+creationLabel(job)}>•••</summary><div><button className="text-button" disabled={p.busy} onClick={()=>{p.onReuse(job);compose();}}>Reuse prompt</button>{job.mode==='image'&&ready&&<button className="text-button" disabled={p.busy} onClick={()=>{p.onReference(job);compose();}}>Use as reference</button>}<button className="text-button" disabled={p.busy} onClick={p.onManage}>Manage / move / delete</button></div></details>}
+                {!ACTIVE.has(job.state)&&job.state!=='pausing'&&job.state!=='resuming'&&<button className="shot-more-trigger" aria-label={'More actions for '+creationLabel(job)} aria-haspopup="dialog" aria-expanded={actionsFor===jobKey(job)} onClick={()=>setActionsFor(jobKey(job))}>•••</button>}
               </div>
             </article>;
           })}
@@ -313,6 +324,7 @@ export default function ProjectWorkspace(p: Props) {
         </div>
       </aside>
     </div>
+    {actionJob&&createPortal(<div className="modal-backdrop shot-actions-backdrop" onClick={e=>{if(e.target===e.currentTarget)setActionsFor('');}}><section ref={actionsDialog} className="panel shot-actions-dialog" role="dialog" aria-modal="true" aria-label={'Actions for '+creationLabel(actionJob)}><header><strong>{creationLabel(actionJob)}</strong><button className="icon-button" aria-label="Close scene actions" onClick={()=>setActionsFor('')}><X size={20}/></button></header><p>{creationTitle(actionJob)}</p><button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onReuse(actionJob);compose();}}>Reuse prompt</button>{actionJob.mode==='image'&&actionJob.state==='complete'&&!!actionJob.files?.length&&<button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onReference(actionJob);compose();}}>Use as reference</button>}<button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onManage();}}>Manage / move / delete</button></section></div>,document.body)}
     {timingJob&&createPortal(<div className="local-preview-backdrop timing-dialog-backdrop" onClick={e=>{if(e.target===e.currentTarget)setTimingSelection('');}}><section ref={timingDialog} className="panel workspace-timing-dialog" role="dialog" aria-modal="true" aria-label={'Generation timing for '+creationLabel(timingJob)}><header><strong>{creationLabel(timingJob)}</strong><button autoFocus className="icon-button" aria-label="Close generation timing" onClick={()=>setTimingSelection('')}><X size={20}/></button></header><Timing jobs={p.jobs} candidate={timingJob} current={timingJob} elapsed={now}/></section></div>,document.body)}
     {selectedJob&&createPortal(<div className="local-preview-backdrop" onClick={e=>{if(e.target===e.currentTarget)closePreview();}}>{clipPreview}</div>,document.body)}
   </section>;

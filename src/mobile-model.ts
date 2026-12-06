@@ -5,7 +5,7 @@ export function readRecentProjects(raw: string | null): RecentProjects {
   catch { return {}; }
 }
 export function recentProjects(folders: Folder[], recent: RecentProjects) {
-  return [...folders].sort((a, b) => (recent[b.id] || 0) - (recent[a.id] || 0) || a.name.localeCompare(b.name));
+  return [...folders].sort((a, b) => (recent[b.id] || 0) - (recent[a.id] || 0) || a.name.localeCompare(b.name, undefined, {numeric:true,sensitivity:'base'}));
 }
 export function finishClock(seconds: number | null, overdue: boolean, count: number, now: number, locale?: string) {
   if (!count || seconds === null || overdue || !Number.isFinite(seconds)) return null;

@@ -17,6 +17,8 @@ function harness(path,imports={}){
  function all(v){if(arguments.length===0)v=tree;if(!v)return[];if(Array.isArray(v))return v.flatMap(x=>all(x));if(typeof v!=='object')return[];return[v,...all(v.props?.children)];}
  return{render(p){index=0;tree=scope.exports.default(p);effects.length=0;return all();},all};
 }
+assert.deepEqual(recentProjects([{id:'17',name:'Movie 17'},{id:'10',name:'Movie 10'},{id:'2',name:'Movie 2'},{id:'1',name:'Movie 1'}],{}).map(x=>x.name),['Movie 1','Movie 2','Movie 10','Movie 17']);
+assert.deepEqual(recentProjects([{id:'17',name:'Movie 17'},{id:'10',name:'Movie 10'},{id:'2',name:'Movie 2'},{id:'1',name:'Movie 1'}],{'17':100}).map(x=>x.name),['Movie 17','Movie 1','Movie 2','Movie 10'],'Recent selection stays ahead of natural numeric ordering');
 const picker=harness('src/ProjectPicker.tsx');let changes=[],created=[],fail=false;
 const props={folders,value:'a',recent,label:'Current project',onChange:id=>changes.push(id),onCreate:name=>{if(fail)throw Error('Storage full');created.push(name);}};
 let nodes=picker.render(props),get=(fn)=>nodes.find(fn),select=()=>get(n=>n.type==='select');
