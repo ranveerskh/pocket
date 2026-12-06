@@ -71,17 +71,17 @@ const actions=harness(false);let reused='',referenced='',managed=0;
 const actionProps={...props,jobs:[{...props.jobs[0],id:'image',state:'complete',files:[{filename:'image.png',subfolder:'',type:'output'}]},{...props.jobs[1],id:'video',mode:'video',files:[{filename:'video.mp4',subfolder:'',type:'output'}]}],onReuse:j=>reused=j.id,onReference:j=>referenced=j.id,onManage:()=>managed++};
 const findAction=fn=>actions.all().find(fn),actionDialog=()=>findAction(n=>n.props?.role==='dialog'&&n.props?.['aria-label']?.startsWith('Actions for '));
 actions.render(actionProps);
-findAction(n=>n.props?.className==='shot-more-trigger').props.onClick();actions.render(actionProps);
+findAction(n=>n.props?.className==='text-button shot-more-trigger').props.onClick();actions.render(actionProps);
 assert.ok(actionDialog());assert.equal(actions.all().filter(n=>n.props?.className==='panel shot-actions-dialog').length,1);
 assert.ok(!actions.all().some(n=>n.type==='details'&&n.props?.className==='shot-more'));
 const cards=actions.all().filter(n=>n.type==='article');
 function inside(node,predicate){return !!node&&typeof node==='object'&&(predicate(node)||(Array.isArray(node)?node:node.props?.children?[node.props.children]:[]).some(child=>inside(child,predicate)));}
 assert.ok(cards.every(card=>!inside(card,n=>n.props?.className==='panel shot-actions-dialog')),'Actions panel never sits inside an overflow-clipped card');
 findAction(n=>n.type==='button'&&n.props?.children==='Reuse prompt').props.onClick();actions.render(actionProps);assert.equal(reused,'image');assert.ok(!actionDialog(),'Reuse closes actions before opening compose');
-findAction(n=>n.props?.className==='shot-more-trigger').props.onClick();actions.render(actionProps);findAction(n=>n.type==='button'&&n.props?.children==='Use as reference').props.onClick();actions.render(actionProps);assert.equal(referenced,'image');assert.ok(!actionDialog());
-actions.all().filter(n=>n.props?.className==='shot-more-trigger')[1].props.onClick();actions.render(actionProps);assert.ok(actionDialog());assert.ok(!findAction(n=>n.type==='button'&&n.props?.children==='Use as reference'),'Video does not offer image reference action');
+findAction(n=>n.props?.className==='text-button shot-more-trigger').props.onClick();actions.render(actionProps);findAction(n=>n.type==='button'&&n.props?.children==='Use as reference').props.onClick();actions.render(actionProps);assert.equal(referenced,'image');assert.ok(!actionDialog());
+actions.all().filter(n=>n.props?.className==='text-button shot-more-trigger')[1].props.onClick();actions.render(actionProps);assert.ok(actionDialog());assert.ok(!findAction(n=>n.type==='button'&&n.props?.children==='Use as reference'),'Video does not offer image reference action');
 findAction(n=>n.type==='button'&&n.props?.children==='Manage / move / delete').props.onClick();actions.render(actionProps);assert.equal(managed,1);assert.ok(!actionDialog());
-findAction(n=>n.props?.className==='shot-more-trigger').props.onClick();actions.render(actionProps);const backdrop=findAction(n=>n.props?.className==='modal-backdrop shot-actions-backdrop');const background={};backdrop.props.onClick({target:background,currentTarget:background});actions.render(actionProps);assert.ok(!actionDialog(),'Outside tap closes panel');
+findAction(n=>n.props?.className==='text-button shot-more-trigger').props.onClick();actions.render(actionProps);const backdrop=findAction(n=>n.props?.className==='modal-backdrop shot-actions-backdrop');const background={};backdrop.props.onClick({target:background,currentTarget:background});actions.render(actionProps);assert.ok(!actionDialog(),'Outside tap closes panel');
 console.log('Scene actions: one unclipped portal panel, correct image/video actions, reuse/reference/manage callbacks and outside dismissal verified.');
 
 const tabWorkspace=harness(false);const topProps={...props,navigationKey:1};tabWorkspace.render(topProps);tabWorkspace.feedState.scrollTop=750;

@@ -16,7 +16,7 @@
 
 .modal-backdrop:not(.download-backdrop):not(.delete-backdrop){z-index:10010}.delete-backdrop{z-index:10030}.composer-sheet-backdrop{position:fixed;inset:0;z-index:105;border:0;background:#0008;backdrop-filter:blur(3px)}
 
-.shot-more-trigger{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:38px;width:max-content;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text)}
+.workspace-shot .shot-more-trigger{display:inline-flex;align-items:center;justify-content:flex-start;min-width:44px;min-height:36px;width:max-content;align-self:flex-start;margin:0;padding:4px 0;gap:5px;border:0;border-radius:0;background:transparent;font-size:10px;color:var(--muted)}
 .shot-actions-dialog{width:min(380px,100%);min-width:0;max-height:85dvh;overflow:auto;padding:16px;display:grid;gap:12px}.shot-actions-dialog>header{display:flex;justify-content:space-between;align-items:center;gap:12px}.shot-actions-dialog>p{font-size:12px;line-height:1.5;overflow-wrap:anywhere;color:var(--muted)}.shot-actions-dialog>.button{width:100%;min-height:46px;white-space:normal;text-align:left;justify-content:flex-start}
 @media(max-width:760px){.shot-actions-backdrop{align-items:flex-end;padding:12px 12px max(12px,env(safe-area-inset-bottom))}.shot-actions-dialog{width:100%;border-radius:18px;padding:16px}}
 
@@ -31,3 +31,12 @@
  .project-workspace .workspace-action-row .workspace-cancel-all{flex:0 1 auto;padding:7px 6px;font-size:11px;gap:4px;min-height:40px}
 }
 @media(max-width:360px){.project-workspace .workspace-action-row .running-shot-link{display:none}.project-workspace .workspace-action-row{gap:4px}}
+
+/* Equal-height card bodies anchor Pause/Stop to consistent rows even when
+   running timings wrap or a neighbouring completed card has a thumbnail. */
+.local-scene-grid[data-columns="4"] .workspace-shot,.local-scene-grid[data-columns="4"] .workspace-shot:has(.shot-preview-button){display:flex;flex-direction:column}
+.local-scene-grid[data-columns="4"] .shot-preview-button{flex:none;width:100%}
+.local-scene-grid[data-columns="4"] .workspace-shot-body{display:flex;flex-direction:column;flex:1;min-width:0;gap:4px}
+.local-scene-grid[data-columns="4"] .shot-actions:not(:empty){display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:auto;padding-top:4px;align-items:start}
+.local-scene-grid[data-columns="4"] .shot-actions .text-button{justify-content:flex-start;align-self:start;min-height:36px;line-height:1.3;padding:4px 0;gap:5px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.local-scene-grid[data-columns="4"] .workspace-shot-body>.shot-save{align-self:flex-start;padding:4px 0}

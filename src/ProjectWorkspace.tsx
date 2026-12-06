@@ -4,7 +4,7 @@ import Timing from './Timing';
 import {createPortal} from 'react-dom';
 import {isLocal,localStorage} from './local-mode';
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
-import {ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, Film, Clock3, Pause, Play, Plus, RotateCcw, Square, X} from 'lucide-react';
+import {ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, Film, Clock3, Ellipsis, Pause, Play, Plus, RotateCcw, Square, X} from 'lucide-react';
 import LocalMedia, {DeviceBadge} from './LocalMedia';
 import DownloadButton from './DownloadButton';
 import WatchedPreview from './WatchedPreview';
@@ -294,7 +294,7 @@ export default function ProjectWorkspace(p: Props) {
                   <Square size={12}/>Stop
                 </button>}
                 </div>
-                {!ACTIVE.has(job.state)&&job.state!=='pausing'&&job.state!=='resuming'&&<button className="shot-more-trigger" aria-label={'More actions for '+creationLabel(job)} aria-haspopup="dialog" aria-expanded={actionsFor===jobKey(job)} onClick={()=>setActionsFor(jobKey(job))}>•••</button>}
+                {!ACTIVE.has(job.state)&&job.state!=='pausing'&&job.state!=='resuming'&&<button className="text-button shot-more-trigger" aria-label={'More actions for '+creationLabel(job)} aria-haspopup="dialog" aria-expanded={actionsFor===jobKey(job)} onClick={()=>setActionsFor(jobKey(job))}><Ellipsis size={15}/>More</button>}
               </div>
             </article>;
           })}

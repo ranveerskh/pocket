@@ -33,7 +33,7 @@
 :root[data-local-theme="liquid-glass"] :is(input,textarea)::placeholder {color:#a3b3cb}
 :root[data-local-theme="liquid-glass"] :is(.modal-backdrop,.local-preview-backdrop) {background:#040a16b8}
 :root[data-local-theme="liquid-glass"] :is(.shot-actions-dialog,.new-project-dialog,.download-dialog,.pin-modal,.local-preview-dialog) {background:#182335;border-color:#71839c;box-shadow:inset 0 1px 0 #ffffff24,0 24px 70px #0008}
-:root[data-local-theme="liquid-glass"] .workspace-shot .shot-more-trigger {background:#ffffff08;border-color:var(--line);color:var(--text)}
+:root[data-local-theme="liquid-glass"] .workspace-shot .shot-more-trigger {background:transparent;border:0;color:var(--muted)}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
   :root[data-local-theme="liquid-glass"] :is(.studio-runpod-shell>.navigation,.global-queue-strip,.runpod-quick-panel) {
     background:#182335d9;-webkit-backdrop-filter:blur(18px) saturate(135%);backdrop-filter:blur(18px) saturate(135%);
