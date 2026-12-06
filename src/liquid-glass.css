@@ -1,0 +1,51 @@
+/* Static lighting and translucent surfaces; expensive blur is limited to chrome
+   and overlays so long scene grids remain inexpensive to scroll on a phone. */
+:root[data-local-theme="liquid-glass"] {
+  --bg:#0b1220; --panel:#182335e6; --surface:#202e43e6; --selected:#314868;
+  --line:#45556c; --border:var(--line); --text:#f2f6ff; --muted:#bac8dc;
+  --accent:#a8c8ff; --on-accent:#101e35; --preview:#09111e;
+  --glass-shadow:inset 0 1px 0 #ffffff16,0 8px 24px #0000001f;
+}
+:root[data-local-theme="liquid-glass"] body {
+  background:radial-gradient(ellipse at 3% 0%,#2a355a 0,transparent 52%),radial-gradient(ellipse at 100% 60%,#143e47 0,transparent 58%),#0b1220;
+}
+:root[data-local-theme="liquid-glass"] :is(.panel,.workspace-sidebar,.workspace-composer,.character-card,.device-reference-card,.project-card,.workspace-settings>summary,.workspace-view-menu>summary,.gallery-view-options>summary,.global-queue-strip) {
+  background:linear-gradient(135deg,#ffffff09,transparent 65%),var(--panel);
+  border-color:var(--line);box-shadow:var(--glass-shadow);color:var(--text);
+}
+:root[data-local-theme="liquid-glass"] .studio-runpod-shell>.topbar {
+  background:linear-gradient(110deg,#ffffff08,transparent);border-bottom-color:#ffffff24;
+}
+:root[data-local-theme="liquid-glass"] :is(.studio-runpod-shell>.navigation,.status,.workspace-view-tools,.gallery-options-body,.workspace-pause-menu) {
+  background:var(--panel);border-color:var(--line);box-shadow:var(--glass-shadow);
+}
+:root[data-local-theme="liquid-glass"] .brand-icon {
+  background:linear-gradient(135deg,#d9e6ff,#a7c8ff 50%,#c2b3f1);box-shadow:inset 0 1px 1px #fff9,0 5px 18px #729bff29;
+}
+:root[data-local-theme="liquid-glass"] :is(.navigation button,.icon-button,.text-button) {color:var(--muted)}
+:root[data-local-theme="liquid-glass"] :is(.navigation .selected,.composer-modes button[aria-pressed=true],.queue-quality-switch button[aria-pressed=true],.workspace-view-tabs button[aria-pressed=true],.theme-choices [aria-pressed=true]) {
+  background:linear-gradient(135deg,#d1e3ff20,#b7a6e81c),var(--selected);border-color:#c2d8ff80;color:#f2f6ff;box-shadow:inset 0 1px 0 #ffffff2b,0 3px 12px #0002;
+}
+:root[data-local-theme="liquid-glass"] :is(.primary,.generate) {
+  background:linear-gradient(135deg,#c7ddff,#a9c6f7);border-color:#d6e5ff;color:var(--on-accent);box-shadow:inset 0 1px 0 #ffffff7a,0 5px 16px #87b5ff19;
+}
+:root[data-local-theme="liquid-glass"] :is(input,textarea,select) {background:#101b2d;border-color:#52617a;color:var(--text)}
+:root[data-local-theme="liquid-glass"] :is(input,textarea)::placeholder {color:#a3b3cb}
+:root[data-local-theme="liquid-glass"] :is(.modal-backdrop,.local-preview-backdrop) {background:#040a16b8}
+:root[data-local-theme="liquid-glass"] :is(.shot-actions-dialog,.new-project-dialog,.download-dialog,.pin-modal,.local-preview-dialog) {background:#182335;border-color:#71839c;box-shadow:inset 0 1px 0 #ffffff24,0 24px 70px #0008}
+:root[data-local-theme="liquid-glass"] .workspace-shot .shot-more-trigger {background:#ffffff08;border-color:var(--line);color:var(--text)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :root[data-local-theme="liquid-glass"] :is(.studio-runpod-shell>.navigation,.global-queue-strip,.runpod-quick-panel) {
+    background:#182335d9;-webkit-backdrop-filter:blur(18px) saturate(135%);backdrop-filter:blur(18px) saturate(135%);
+  }
+  :root[data-local-theme="liquid-glass"] :is(.shot-actions-dialog,.new-project-dialog,.download-dialog) {
+    background:#1b2940ee;-webkit-backdrop-filter:blur(20px) saturate(125%);backdrop-filter:blur(20px) saturate(125%);
+  }
+}
+@media(prefers-reduced-transparency:reduce) {
+  :root[data-local-theme="liquid-glass"] :is(.studio-runpod-shell>.navigation,.global-queue-strip,.runpod-quick-panel,.shot-actions-dialog,.new-project-dialog,.download-dialog) {background:#182335;-webkit-backdrop-filter:none;backdrop-filter:none}
+  :root[data-local-theme="liquid-glass"] :is(.modal-backdrop,.local-preview-backdrop,.composer-sheet-backdrop) {-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media(forced-colors:active) {
+  :root[data-local-theme="liquid-glass"] :is(.panel,.button,.generate,.navigation button,.status,.global-queue-strip) {background:Canvas;color:CanvasText;border-color:ButtonText;box-shadow:none}
+}

@@ -11,6 +11,7 @@ export const localThemes = [
  {value:'mint',label:'Mint',light:true,swatch:'#12735e',background:'#edf8f1'},
 ] as const;
 export const runpodThemes=[
+ {value:'liquid-glass',label:'Liquid Glass',light:false,swatch:'#a8c8ff',background:'#0b1220'},
  {value:'amethyst',label:'Amethyst',light:false,swatch:'#c7b4ff',background:'#111214'},
  ...localThemes,
  {value:'rose',label:'Rose',light:true,swatch:'#a63c64',background:'#fff1f5'},
@@ -23,7 +24,7 @@ function savedTheme(): Theme {
   if(isLocal){if(localThemes.some(t=>t.value===value))return value as Theme;return value==='light'?'cloud':'ocean';}
   if(runpodThemes.some(t=>t.value===value))return value as Theme;if(value==='light')return 'cloud';
  }catch{}
- return isLocal?'ocean':'amethyst';
+ return isLocal?'ocean':'liquid-glass';
 }
 export function useTheme() {
  const [theme,setTheme]=useState<Theme>(savedTheme),[error,setError]=useState('');
@@ -44,5 +45,5 @@ export function useTheme() {
 export default function ThemeSettings({service}:{service:ReturnType<typeof useTheme>}) {
  return <section className="panel settings-connection theme-settings" aria-label="Appearance"><h2>Appearance</h2>
  {<div className="local-theme-groups">{[false,true].map(light=><div key={String(light)}><h3>{light?'Light themes':'Dark themes'}</h3><div className="theme-choices" role="group" aria-label={light?'Light themes':'Dark themes'}>{(isLocal?localThemes:runpodThemes).filter(t=>t.light===light).map(t=><button key={t.value} className="button local-theme-choice" aria-pressed={service.theme===t.value} onClick={()=>service.choose(t.value)}><span className="theme-swatch" style={{background:t.background,borderColor:t.swatch}}><span style={{background:t.swatch}}/></span>{t.label}</button>)}</div></div>)}</div>}
- <p>{isLocal?'Your theme is remembered on this device.':'Choose a dark or light shade. Your choice is remembered on this browser.'}</p>{service.error&&<p role="status">{service.error}</p>}</section>;
+ <p>{isLocal?'Your theme is remembered on this device.':'Liquid Glass is the default. Your chosen theme is remembered on this browser.'}</p>{service.error&&<p role="status">{service.error}</p>}</section>;
 }
