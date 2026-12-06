@@ -57,7 +57,7 @@ export default function Studio(){
  const keyboardOpen=usePhoneKeyboard();
  const [navigationKey,setNavigationKey]=useState(0);
  const [referencesVisited,setReferencesVisited]=useState(false);
- const [projectOrder,setProjectOrder]=useState<ProjectOrder>(()=>{try{return localStorage.getItem('pocket-project-order')==='oldest'?'oldest':'recent';}catch{return 'recent';}});
+ const [projectOrder,setProjectOrder]=useState<ProjectOrder>(()=>{try{const value=localStorage.getItem('pocket-project-order');return value&&['recent','oldest','az','za'].includes(value)?value as ProjectOrder:'recent';}catch{return 'recent';}});
  function changeProjectOrder(order:ProjectOrder){setProjectOrder(order);try{localStorage.setItem('pocket-project-order',order);}catch{setMessage('This browser could not remember the project order.');}}
  const [recent,setRecent]=useState(()=>{try{return readRecentProjects(localStorage.getItem('pocket-recent-projects'));}catch{return {};}});
  const pageRef=useRef<HTMLElement>(null);
@@ -347,8 +347,8 @@ export default function Studio(){
   <div className="settings-secondary"><SettingsGroup title="Appearance"><ThemeSettings service={theme}/></SettingsGroup>
   <SettingsGroup title="Projects"><section className="panel settings-connection project-grid-settings" aria-label="Projects settings">
    <h2>Projects</h2>
-   <label className="field-label project-order-setting">Project dropdown order<select value={projectOrder} onChange={e=>changeProjectOrder(e.target.value as ProjectOrder)}><option value="recent">Recent → Oldest</option><option value="oldest">Oldest → Recent</option></select></label>
-   <p className="bulk-note">Based on when you last opened or selected a project. Projects without a recorded visit use name order.</p>
+   <label className="field-label project-order-setting">Project dropdown order<select value={projectOrder} onChange={e=>changeProjectOrder(e.target.value as ProjectOrder)}><option value="recent">Recent → Oldest</option><option value="oldest">Oldest → Recent</option><option value="az">A–Z</option><option value="za">Z–A</option></select></label>
+   <p className="bulk-note">Recent/Oldest uses your last project visit; A–Z/Z–A uses names with natural number order.</p>
    <div className="two-cols">
     <label className="field-label">Phone columns
      <select value={projectColumns.phone} onChange={e=>changeProjectColumns('phone',Number(e.target.value))}>

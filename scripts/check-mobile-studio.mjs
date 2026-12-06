@@ -36,3 +36,9 @@ nodes=queue.render({jobs:[{...queued,id:'paused',state:'paused'},queued,{...queu
 const strip=nodes.find(n=>n.props?.className==='global-queue-strip');assert.ok(strip);assert.equal(nodes.find(n=>n.type==='strong').props.children[0],1);assert.match(JSON.stringify(strip),/Estimate unavailable/);strip.props.onClick();assert.equal(opened.id,'q');
 assert.equal(queue.render({jobs:[{...queued,state:'paused'}],onOpen(){}}).length,0);
 console.log('Mobile controls: finish clock including midnight/unknown/overdue, recent-project ordering, inline new project success/storage failure, active queue navigation and paused/private exclusions passed.');
+
+const named=[{id:'z',name:'zebra'},{id:'10',name:'Movie 10'},{id:'2',name:'movie 2'},{id:'a',name:'Alpha'}];
+assert.deepEqual(recentProjects(named,{z:999},'az').map(x=>x.id),['a','2','10','z']);
+assert.deepEqual(recentProjects(named,{a:999},'za').map(x=>x.id),['z','10','2','a']);
+assert.equal(named[0].id,'z','Sorting keeps original project data untouched');
+console.log('Project A–Z/Z–A: natural number order, case-insensitive names and independence from visit timestamps passed.');
