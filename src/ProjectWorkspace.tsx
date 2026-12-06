@@ -60,6 +60,7 @@ type Props = {
   onFolder: (id: string) => void;
   onNewProject?: (name: string) => void;
   recentProjects?: RecentProjects;
+  navigationKey?: number;
   onMode: (bulk: boolean) => void;
   onProjects: () => void;
   onManage: () => void;
@@ -145,7 +146,7 @@ export default function ProjectWorkspace(p: Props) {
     return () => clearInterval(timer);
   }, [activeRunning]);
   useEffect(() => {
-    const position = scrollPositions.get(p.folder);
+    const position = isLocal ? scrollPositions.get(p.folder) : undefined;
     setLimit(position?.limit ?? PAGE_SIZE);
     setSelected('');
     setActionsFor('');
@@ -154,7 +155,7 @@ export default function ProjectWorkspace(p: Props) {
       if (feed.current) feed.current.scrollTop = position?.top ?? 0;
     });
     return () => cancelAnimationFrame(frame);
-  }, [p.folder]);
+  }, [p.folder,p.navigationKey]);
 
 
   useEffect(()=>{
@@ -252,7 +253,7 @@ export default function ProjectWorkspace(p: Props) {
           </button>)}
         </div>}
       </aside>
-      <div className="workspace-feed" ref={feed} onScroll={e => {if (filter === 'scenes') scrollPositions.set(p.folder, {top: e.currentTarget.scrollTop, limit});}}>
+      <div className="workspace-feed" ref={feed} onScroll={e => {if (isLocal && filter === 'scenes') scrollPositions.set(p.folder, {top: e.currentTarget.scrollTop, limit});}}>
         <div className="workspace-filters" aria-label="Project view">
          <div className="workspace-view-tabs" role="group" aria-label="Scene views">
           <button aria-pressed={filter === 'scenes'} onClick={() => {setFilter('scenes'); setLimit(PAGE_SIZE);}}>Scenes</button>

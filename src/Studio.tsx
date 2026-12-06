@@ -13,7 +13,7 @@ import {sharePreference,readPreferences,preferredRunPodBase} from './sync-prefer
 import {AISettings,ImprovePrompt,usePromptAssistant} from './PromptAssistant';
 import {mediaURL as resolveMediaURL, isLocal} from './local-mode';
 import {localStorage} from './local-mode';
-import {useEffect,useState,useRef} from 'react';
+import {memo,useCallback,useEffect,useLayoutEffect,useState,useRef} from 'react';
 import {useGalleryStore,type Job} from './vault';
 import Gallery from './Gallery';
 import ProjectWorkspace from './ProjectWorkspace';
@@ -33,7 +33,7 @@ import BulkPanel,{type BulkState} from './BulkPanel';
 import PrivateAccess from './PrivateAccess';
 import CompletionAlerts from './CompletionAlerts';
 import CharacterReferences from './CharacterReferences';
-import {characterReferences,currentCharacterIds,referencePrompt} from './reference-model';
+import {characterReferences,currentCharacterIds,referencePrompt,type Character} from './reference-model';
 import {chunks, type BulkFormat} from './bulk-model';
 import {applyBatchCancellation, canCancelBulk, type BatchCancellation} from './bulk-cancel';
 import {planShot, planShots} from './shot-plan';
@@ -41,6 +41,8 @@ import ShotPreview from './ShotPreview';
 import {localId} from './gallery-model';
 import Templates,{applyTemplates} from './Templates';
 import {Clapperboard,MonitorPlay,Plus,ArrowUpRight,Settings2,UserRound,Film,Link2,ImagePlus,X,Sparkles,Check,LoaderCircle,AlertCircle,RotateCcw,ChevronRight,Wifi,Zap} from 'lucide-react';
+
+const MemoReferences=memo(CharacterReferences);
 
 type VideoFile={filename:string;subfolder:string;type:string};
 
@@ -53,7 +55,8 @@ async function api(base:string,action:string,params:any={}) {const r=await fetch
 export default function Studio(){
  const aiAssistant=usePromptAssistant();
  const keyboardOpen=usePhoneKeyboard();
- const tabPositions=useRef<Record<string,number>>({});
+ const [navigationKey,setNavigationKey]=useState(0);
+ const [referencesVisited,setReferencesVisited]=useState(false);
  const [recent,setRecent]=useState(()=>{try{return readRecentProjects(localStorage.getItem('pocket-recent-projects'));}catch{return {};}});
  const pageRef=useRef<HTMLElement>(null);
  const [refBusy,setRefBusy]=useState(false);const[galleryBusy,setGalleryBusy]=useState(false);
@@ -61,6 +64,9 @@ export default function Studio(){
  const [bulkState,setBulkState]=useState<BulkState>({adding:false,added:0,total:0,error:'',finished:false});const stopBulk=useRef(false);const [recovering,setRecovering]=useState(false);
  const vault=useGalleryStore();const localMedia=useDeviceLibrary(vault);const {jobs,setJobs}=vault;
  const folderExport=useFolderExport(vault,localMedia);
+ const saveCharacter=useCallback((c:Character)=>vault.setCharacters(prev=>prev.some(item=>item.id===c.id)?prev.map(item=>item.id===c.id?c:item):[...prev,c]),[vault.setCharacters]);
+ const removeCharacters=useCallback((ids:string[])=>{const removing=new Set(ids);vault.setCharacters(prev=>prev.filter(c=>!removing.has(c.id)));vault.setCharacterIds(prev=>prev.filter(id=>!removing.has(id)));},[vault.setCharacters,vault.setCharacterIds]);
+ const removeCharacter=useCallback((id:string)=>{vault.setCharacters(prev=>prev.filter(c=>c.id!==id));vault.setCharacterIds(prev=>prev.filter(x=>x!==id));},[vault.setCharacters,vault.setCharacterIds]);
 
  const theme=useTheme();
  const [mediaProject,setMediaProject]=useState('');
@@ -228,11 +234,12 @@ export default function Studio(){
  const isCreation=tab==='create'||tab==='bulk';
  const recentJob=job&&(job.folder||'')===saveFolder?job:
   jobs.find(item=>!item.hidden&&(item.folder||'')===saveFolder);
- useEffect(()=>{const frame=requestAnimationFrame(()=>{if(!isLocal)pageRef.current?.scrollTo(0,tabPositions.current[tab]||0);else window.scrollTo(0,tabPositions.current[tab]||0);});return()=>cancelAnimationFrame(frame);},[tab]);
+ useLayoutEffect(()=>{const page=pageRef.current;if(page){page.scrollTop=0;page.scrollLeft=0;page.querySelectorAll<HTMLElement>('.character-list,.device-reference-list').forEach(el=>{el.scrollTop=0;});}if(isLocal)window.scrollTo({top:0,left:0,behavior:'instant'});},[tab,navigationKey]);
+ useEffect(()=>{if(tab==='references')setReferencesVisited(true);},[tab]);
  function markProject(id:string){if(!id)return;const next={...recent,[id]:Date.now()};setRecent(next);try{localStorage.setItem('pocket-recent-projects',JSON.stringify(next));}catch{setMessage('This browser could not remember recent projects.');}}
  function chooseProject(id:string){markProject(id);setSaveFolder(id);}
  function newProject(name:string){const folder={id:localId(),name};vault.saveProjectChanges({jobs:vault.jobs,folders:[...vault.folders,folder],characters:vault.characters,characterIds:vault.characterIds});chooseProject(folder.id);}
- function navigate(next:string){tabPositions.current[tab]=isLocal?window.scrollY:pageRef.current?.scrollTop||0;setTab(next);}
+ function navigate(next:string){setNavigationKey(value=>value+1);setTab(next);}
 
  const lockedForSubmit=busy||refBusy||checking||bulkState.adding||bulkCancelBusy||queuePause.busy;
  function openProject(project?:string){setSingleOverride(false);chooseProject(project||'');setMessage('');setTab(composerMode.bulk?'bulk':'create');}
@@ -264,8 +271,8 @@ export default function Studio(){
  <details className="workspace-settings"><summary>Generation timing</summary> <Timing jobs={jobs} current={job} elapsed={elapsed} candidate={{id:'timing-current',guidance:isQwen?(qwenTurboEnabled?1:guidance):undefined,mode:isImage?'image':'video',workflowId,base,prompt,created:Date.now(),state:'draft',duration,seed:0,quality,aspect,device:device||base,turbo:!isImage&&turbo,referenceUsed:isR2V?activeCharacterIds.length>0:!!file,referenceProfile:refProfile,durationMapped:true}}/></details>
  </>;
  return <DeviceLibraryProvider value={localMedia}><div className={'shell'+(isLocal?' local-studio-shell':' studio-runpod-shell')+(isCreation?' studio-workspace-shell':'')+(keyboardOpen?' phone-keyboard-open':'')}><header className="topbar"><a href={isLocal?"/local":"/"} className="brand"><span className="brand-icon">{isLocal?<MonitorPlay size={23}/>:<Clapperboard size={23}/>}</span><span>pocket<span className="brand-light"> studio</span><small>{isLocal?'LOCAL · PC':'RunPod'}</small></span></a>{isLocal?<button disabled={galleryBusy||lockedForSubmit} className={'status '+(connected?'online':'')} onClick={()=>setTab('settings')}><span className="dot"/>{checking?'Checking…':connected?(isLocal?'PC connected':'RunPod connected'):(isLocal?'Connect PC':'Connect RunPod')}<ChevronRight size={14}/></button>:<RunPodStatus service={podPower} connected={connected} checking={checking} open={podPanel} onOpen={setPodPanel} enabled={connectionEnabled} onToggle={toggleConnection} disabled={galleryBusy||lockedForSubmit} queueBusy={autoStopQueueBusy(lockedForSubmit,jobs,base)} onSettings={()=>setTab('settings')}/>}</header>
- <nav className="navigation" aria-label="Studio">{nav.map(n=><button key={n.id} disabled={lockedForSubmit||galleryBusy} className={(tab===n.id||n.id==='create'&&isCreation)?'selected':''} onClick={()=>{setPrivateOpen(false);if(n.id==='library')setMediaProject('');if(n.id==='create'||n.id==='standalone')setSingleOverride(false);navigate(n.id==='create'&&composerMode.bulk?'bulk':n.id);setMessage('');}}><n.icon size={18}/>{n.label}</button>)}</nav>
- <main ref={pageRef} onScroll={e=>{tabPositions.current[tab]=e.currentTarget.scrollTop;}}><section className="references-page" hidden={tab!=='references'} aria-label="References"><h1>References</h1><p className="page-intro">Prepare your cast, backgrounds and props before writing prompts. Device copies stay available with the pod off.</p><CharacterReferences characters={vault.characters} selected={vault.characterIds} base={base} connected={connected} disabled={busy||checking||bulkState.adding} locked={vault.legacyLocked||!vault.loaded} onSelected={vault.setCharacterIds} onSave={c=>vault.setCharacters(prev=>prev.some(item=>item.id===c.id)?prev.map(item=>item.id===c.id?c:item):[...prev,c])} onRemoveAll={ids=>{const removing=new Set(ids);vault.setCharacters(prev=>prev.filter(c=>!removing.has(c.id)));vault.setCharacterIds(prev=>prev.filter(id=>!removing.has(id)));}} onRemove={id=>{vault.setCharacters(prev=>prev.filter(c=>c.id!==id));vault.setCharacterIds(prev=>prev.filter(x=>x!==id));}} onBusy={setRefBusy}/></section>{isCreation&&<ProjectWorkspace
+ <nav className="navigation" aria-label="Studio">{nav.map(n=><button key={n.id} disabled={busy||refBusy||bulkState.adding||bulkCancelBusy||queuePause.busy||galleryBusy} className={(tab===n.id||n.id==='create'&&isCreation)?'selected':''} onClick={()=>{setPrivateOpen(false);if(n.id==='library')setMediaProject('');if(n.id==='create'||n.id==='standalone')setSingleOverride(false);navigate(n.id==='create'&&composerMode.bulk?'bulk':n.id);setMessage('');}}><n.icon size={18}/>{n.label}</button>)}</nav>
+ <main ref={pageRef}><section className="references-page" hidden={tab!=='references'} aria-label="References"><h1>References</h1><p className="page-intro">Prepare your cast, backgrounds and props before writing prompts. Device copies stay available with the pod off.</p>{(tab==='references'||referencesVisited)&&<MemoReferences characters={vault.characters} selected={vault.characterIds} base={base} connected={connected} disabled={busy||checking||bulkState.adding} locked={vault.legacyLocked||!vault.loaded} onSelected={vault.setCharacterIds} onSave={saveCharacter} onRemoveAll={removeCharacters} onRemove={removeCharacter} onBusy={setRefBusy}/>}</section>{isCreation&&<ProjectWorkspace
    jobs={jobs}
    folders={vault.folders}
    folder={saveFolder}
@@ -274,6 +281,7 @@ export default function Studio(){
    focusJobKey={focusJobKey}
    onFocusConsumed={()=>setFocusJobKey('')}
    onFolder={id=>{setSingleOverride(false);chooseProject(id);}}
+   navigationKey={navigationKey}
    recentProjects={recent}
    onNewProject={newProject}
    onMode={bulk=>{setSingleOverride(false);composerMode.choose(bulk);setTab(bulk?'bulk':'create');}}
