@@ -19,3 +19,15 @@
 .shot-more-trigger{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:38px;width:max-content;margin-top:6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text)}
 .shot-actions-dialog{width:min(380px,100%);min-width:0;max-height:85dvh;overflow:auto;padding:16px;display:grid;gap:12px}.shot-actions-dialog>header{display:flex;justify-content:space-between;align-items:center;gap:12px}.shot-actions-dialog>p{font-size:12px;line-height:1.5;overflow-wrap:anywhere;color:var(--muted)}.shot-actions-dialog>.button{width:100%;min-height:46px;white-space:normal;text-align:left;justify-content:flex-start}
 @media(max-width:760px){.shot-actions-backdrop{align-items:flex-end;padding:12px 12px max(12px,env(safe-area-inset-bottom))}.shot-actions-dialog{width:100%;border-radius:18px;padding:16px}}
+
+.project-order-setting{display:grid;gap:8px}.project-grid-settings>.bulk-note{margin:0 0 16px}
+@media(max-width:760px){
+ .project-workspace .workspace-action-row{flex-wrap:nowrap;gap:5px;min-width:0;align-items:stretch}
+ .project-workspace .workspace-action-row>.workspace-remaining{flex:0 1 auto;min-width:0;padding:7px 6px;font-size:11px;gap:4px}
+ .project-workspace .workspace-action-row .running-shot-link{display:flex;align-items:center;justify-content:center;width:30px;min-width:30px;flex:0 0 30px;padding:6px 3px;margin:0}
+ .project-workspace .running-shot-link>span{display:none}
+ .project-workspace .workspace-action-row .local-mobile-compose{order:4;flex:0 1 auto;margin-left:auto;padding:7px 8px;min-height:40px;font-size:11px;gap:4px;white-space:nowrap}
+ .project-workspace .workspace-pause-controls{flex:0 0 auto}.project-workspace .workspace-pause-controls summary{padding:7px 6px;font-size:11px;gap:4px;min-height:40px}
+ .project-workspace .workspace-action-row .workspace-cancel-all{flex:0 1 auto;padding:7px 6px;font-size:11px;gap:4px;min-height:40px}
+}
+@media(max-width:360px){.project-workspace .workspace-action-row .running-shot-link{display:none}.project-workspace .workspace-action-row{gap:4px}}

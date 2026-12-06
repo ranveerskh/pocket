@@ -1,5 +1,5 @@
 import ProjectPicker from './ProjectPicker';
-import {finishClock, type RecentProjects} from './mobile-model';
+import {finishClock, type RecentProjects, type ProjectOrder} from './mobile-model';
 import Timing from './Timing';
 import {createPortal} from 'react-dom';
 import {isLocal,localStorage} from './local-mode';
@@ -60,6 +60,7 @@ type Props = {
   onFolder: (id: string) => void;
   onNewProject?: (name: string) => void;
   recentProjects?: RecentProjects;
+  projectOrder?:ProjectOrder;
   navigationKey?: number;
   onMode: (bulk: boolean) => void;
   onProjects: () => void;
@@ -223,7 +224,7 @@ export default function ProjectWorkspace(p: Props) {
       <div className="workspace-project-row">
        <div className="workspace-project-group">
         <button className="button secondary workspace-back" aria-label="Back to projects" onClick={p.onProjects} disabled={p.busy}><ArrowLeft size={16}/></button>
-        <ProjectPicker folders={p.folders} value={p.folder} recent={p.recentProjects||{}} disabled={p.busy} label="Current project" onChange={p.onFolder} onCreate={name=>{if(!p.onNewProject)throw Error('Project creation unavailable.');p.onNewProject(name);}}/>
+        <ProjectPicker folders={p.folders} value={p.folder} recent={p.recentProjects||{}} order={p.projectOrder} disabled={p.busy} label="Current project" onChange={p.onFolder} onCreate={name=>{if(!p.onNewProject)throw Error('Project creation unavailable.');p.onNewProject(name);}}/>
        </div>
        <details className="workspace-view-menu"><summary>View <ChevronDown size={15}/></summary>         <div className="workspace-view-tools">
           {<label className="local-scene-layout">Sort<select aria-label="Sort scenes" value={sort} onChange={e=>{const next=e.target.value as GallerySort;setSort(next);setLimit(PAGE_SIZE);try{localStorage.setItem('pocket-workspace-sort',next);}catch{}}}><option value="scene">Scene order</option><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>}
@@ -234,7 +235,7 @@ export default function ProjectWorkspace(p: Props) {
       <div className="workspace-action-row">
        <time className="workspace-remaining" aria-label="Estimated time remaining for all running and queued generations" title={remaining.seconds===null?'Waiting for matching timing history or queue status':"Estimated remaining across all projects. Parallel pods overlap; paused shots excluded. Unknown start times use the full average. A plus means a running shot exceeded its estimate."}><Clock3 size={15}/>{remaining.seconds===null?'—:—':'≈ '+queueClock(remaining.seconds)+(remaining.overdue?'+':'')}</time>
        {remaining.count>0&&<span className="workspace-finish">{finish?'Finish ≈ '+finish:remaining.overdue?'Updating estimate…':'Finish estimate unavailable'}</span>}
-       {running.length>0&&<button className="text-button running-shot-link" onClick={()=>jump(running[0])}>Running shot</button>}
+       {running.length>0&&<button className="text-button running-shot-link" aria-label="Jump to running shot" title="Jump to running shot" onClick={()=>jump(running[0])}><Play size={14}/><span>Running shot</span></button>}
        <button className="button primary local-mobile-compose" onClick={compose}><Plus size={17}/>Compose</button>
        {p.onPause&&<div className="workspace-pause-controls"><details><summary title="Pause or resume shots"><Pause size={14}/>Pause</summary><div className="workspace-pause-menu"><label className="field-label">Shots to control<select value={pauseBatch} onChange={e=>setPauseBatch(e.target.value)}><option value="">All shots in this project</option>{pauseBatches.map((id,i)=><option key={id} value={id}>Batch {i+1} · {new Date(items.find(j=>j.batchId===id)!.created).toLocaleString()}</option>)}</select></label><div className="workspace-pause-actions"><button className="button secondary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['queued','running','unknown','pausing'].includes(j.state))} onClick={()=>void p.onPause?.(pauseItems,'after')}>Pause after current</button><button className="button secondary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['queued','running','unknown','pausing'].includes(j.state))} onClick={()=>void p.onPause?.(pauseItems,'now')}>Pause all now</button><button className="button primary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['paused','resuming'].includes(j.state))} onClick={()=>void p.onResume?.(pauseItems)}>Resume paused shots</button></div><p>Pause after current lets the running shot finish. Pause now restarts interrupted shots from the beginning when resumed. Wait for pause confirmation before stopping RunPod. Pod start never resumes shots automatically.</p></div></details></div>}
        {cancelCount>0&&<button className="button danger workspace-cancel-all" disabled={p.bulkCancelBusy||p.pauseBusy} onClick={()=>void p.onCancelBulk()}><Square size={14}/>{p.bulkCancelBusy?'Cancelling…':'Cancel · '+cancelCount}</button>}

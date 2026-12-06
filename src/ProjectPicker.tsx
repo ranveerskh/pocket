@@ -2,8 +2,8 @@ import {useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Plus, X} from 'lucide-react';
 import type {Folder} from './vault';
-import {recentProjects, type RecentProjects} from './mobile-model';
-type Props = {folders: Folder[]; value: string; recent: RecentProjects; disabled?: boolean; label: string; onChange: (id: string) => void; onCreate: (name: string) => void};
+import {recentProjects, type RecentProjects, type ProjectOrder} from './mobile-model';
+type Props = {folders: Folder[]; value: string; recent: RecentProjects; order?:ProjectOrder; disabled?: boolean; label: string; onChange: (id: string) => void; onCreate: (name: string) => void};
 export default function ProjectPicker(p: Props) {
   const [open, setOpen] = useState(false), [name, setName] = useState(''), [error, setError] = useState('');
   const dialog = useRef<HTMLFormElement>(null);
@@ -20,7 +20,7 @@ export default function ProjectPicker(p: Props) {
   }, [open]);
   return <><label className="workspace-project-select project-picker"><select aria-label={p.label} value={p.value} disabled={p.disabled} onChange={e => { if (e.target.value === '__new_project__') { setName(''); setError(''); setOpen(true); } else p.onChange(e.target.value); }}>
     <option value="__new_project__">＋ New project</option><option value="">Unfiled</option>
-    {recentProjects(p.folders, p.recent).map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+    {recentProjects(p.folders, p.recent,p.order).map(folder => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
   </select></label>{open && createPortal(<div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}><form ref={dialog} className="panel new-project-dialog" role="dialog" aria-modal="true" aria-label="New project" onSubmit={e => { e.preventDefault(); if (p.disabled) return; try { if (!name.trim()) throw Error('Enter a project name.'); p.onCreate(name.trim().slice(0, 60)); setOpen(false); } catch (e) { setError((e as Error).message); } }}>
     <header><h2>New project</h2><button type="button" className="icon-button" aria-label="Close new project" onClick={() => setOpen(false)}><X size={20}/></button></header>
     <label className="field-label" htmlFor="new-project-name">Project name</label><input id="new-project-name" maxLength={60} value={name} onChange={e => setName(e.target.value)}/>

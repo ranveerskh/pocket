@@ -1,11 +1,12 @@
 import type {Folder} from './vault';
+export type ProjectOrder = 'recent' | 'oldest';
 export type RecentProjects = Record<string, number>;
 export function readRecentProjects(raw: string | null): RecentProjects {
   try { return Object.fromEntries(Object.entries(JSON.parse(raw || '{}')).filter(([id, at]) => id.length <= 180 && typeof at === 'number' && Number.isFinite(at) && at > 0).slice(-100)) as RecentProjects; }
   catch { return {}; }
 }
-export function recentProjects(folders: Folder[], recent: RecentProjects) {
-  return [...folders].sort((a, b) => (recent[b.id] || 0) - (recent[a.id] || 0) || a.name.localeCompare(b.name, undefined, {numeric:true,sensitivity:'base'}));
+export function recentProjects(folders: Folder[], recent: RecentProjects, order:ProjectOrder='recent') {
+  return [...folders].sort((a, b) => (order==='oldest'?1:-1)*((recent[a.id] || 0) - (recent[b.id] || 0)) || a.name.localeCompare(b.name, undefined, {numeric:true,sensitivity:'base'}));
 }
 export function finishClock(seconds: number | null, overdue: boolean, count: number, now: number, locale?: string) {
   if (!count || seconds === null || overdue || !Number.isFinite(seconds)) return null;
