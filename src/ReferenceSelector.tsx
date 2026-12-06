@@ -1,0 +1,7 @@
+import {useState} from 'react';
+import {currentCharacterIds, selectCharactersForConnection, type Character} from './reference-model';
+export default function ReferenceSelector({characters, selected, base, disabled, onSelected, onManage}: {characters: Character[]; selected: string[]; base: string; disabled: boolean; onSelected: (ids: string[]) => void; onManage: () => void}) {
+  const [error, setError] = useState('');
+  const active = currentCharacterIds(characters, selected, base), available = characters.filter(c => c.base === base);
+  return <details className="workspace-settings compact-reference-selector"><summary>{active.length ? active.map(id => characters.find(c => c.id === id)?.name).join(' · ') : 'Choose shot references'}</summary><p className="bulk-note">Up to 3 characters. A CHARACTERS: line overrides these fallback choices.</p><div className="reference-choice-list">{available.map(c => <label key={c.id}><input type="checkbox" checked={active.includes(c.id)} disabled={disabled} onChange={() => { try { onSelected(selectCharactersForConnection(characters, selected, base, active.includes(c.id) ? active.filter(id => id !== c.id) : [...active, c.id])); setError(''); } catch (e) { setError((e as Error).message); } }}/>{c.name}</label>)}</div>{!available.length && <p className="bulk-note">Add references first, then upload them to this pod.</p>}<button className="button secondary" disabled={disabled} onClick={onManage}>Manage references</button>{error && <p className="error" role="alert">{error}</p>}</details>;
+}

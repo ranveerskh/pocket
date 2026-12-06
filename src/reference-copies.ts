@@ -4,7 +4,7 @@ import {referenceFileURL, type Character} from './reference-model.ts';
 
 export type ReferenceCopy = {
   id: string; name: string; characterIds: string[]; image?: Blob; audio?: Blob;
-  imageName?: string; audioName?: string; audioSeconds?: number; savedAt: number;
+  imageName?: string; audioName?: string; audioSeconds?: number; savedAt: number; collection?: string;
 };
 export type ReferenceFiles = {image?: File | null; audio?: File | null};
 const STORE = 'reference-copies';
@@ -51,6 +51,7 @@ export async function saveReferenceCopy(character: Character, files: ReferenceFi
     const request = store.get(row.id);
     request.onsuccess = () => {
       try {
+        row.collection = request.result?.collection;
         row.characterIds = [...new Set([...(request.result?.characterIds || []), character.id])];
         store.put(row);
       } catch (error) { fail(error); }
@@ -115,4 +116,15 @@ export async function cacheUploadedReference(character: Character, signal?: Abor
   // Commit both assets together: a photo alone must not claim that its missing
   // voice is protected. No original pod address or metadata is rewritten.
   return saveReferenceCopy(character, {image, audio});
+}
+
+export async function setReferenceCollection(id: string, collection: string) {
+  await write((store, fail) => {
+    const request = store.get(id);
+    request.onsuccess = () => { try { if (request.result) store.put({...request.result, collection: collection.trim().slice(0,60)}); } catch (error) { fail(error); } };
+  });
+}
+// One transaction: insufficient storage never leaves a half-imported library.
+export async function importReferenceCopies(rows: ReferenceCopy[]) {
+  await write(store => { for (const row of rows) store.add(row); });
 }

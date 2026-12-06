@@ -1,3 +1,9 @@
+import ProjectPicker from './ProjectPicker';
+import QueueStrip from './QueueStrip';
+import ReferenceSelector from './ReferenceSelector';
+import SettingsGroup from './SettingsGroup';
+import {readRecentProjects} from './mobile-model';
+import {usePhoneKeyboard} from './usePhoneKeyboard';
 import RenderQuality from './RenderQuality';
 import {useComposerMode} from './useComposerMode';
 import PodControls,{usePodControls} from './PodControls';
@@ -34,7 +40,7 @@ import {planShot, planShots} from './shot-plan';
 import ShotPreview from './ShotPreview';
 import {localId} from './gallery-model';
 import Templates,{applyTemplates} from './Templates';
-import {Clapperboard,MonitorPlay,Plus,ArrowUpRight,Settings2,Film,Link2,ImagePlus,X,Sparkles,Check,LoaderCircle,AlertCircle,RotateCcw,ChevronRight,Wifi,Zap} from 'lucide-react';
+import {Clapperboard,MonitorPlay,Plus,ArrowUpRight,Settings2,UserRound,Film,Link2,ImagePlus,X,Sparkles,Check,LoaderCircle,AlertCircle,RotateCcw,ChevronRight,Wifi,Zap} from 'lucide-react';
 
 type VideoFile={filename:string;subfolder:string;type:string};
 
@@ -46,6 +52,9 @@ function media(base:string,f:VideoFile,download=false){return resolveMediaURL(ba
 async function api(base:string,action:string,params:any={}) {const r=await fetch('/api/comfy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({base,action,...params})});const d:any=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Could not reach RunPod.');return d;}
 export default function Studio(){
  const aiAssistant=usePromptAssistant();
+ const keyboardOpen=usePhoneKeyboard();
+ const tabPositions=useRef<Record<string,number>>({});
+ const [recent,setRecent]=useState(()=>{try{return readRecentProjects(localStorage.getItem('pocket-recent-projects'));}catch{return {};}});
  const pageRef=useRef<HTMLElement>(null);
  const [refBusy,setRefBusy]=useState(false);const[galleryBusy,setGalleryBusy]=useState(false);
  const [privatePrompt,setPrivatePrompt]=useState(false),[privateOpen,setPrivateOpen]=useState(false);
@@ -73,8 +82,8 @@ export default function Studio(){
  }
  const composerMode=useComposerMode();
  const [singleOverride,setSingleOverride]=useState(false);
- const [bulkDraft,setBulkDraft]=useState('');
- const [bulkFormat,setBulkFormat]=useState<BulkFormat>('auto');
+ const [bulkDraft,setBulkDraft]=useState(()=>{try{const t=JSON.parse(localStorage.getItem('pocket-compose-draft')||'{}').text;return typeof t==='string'?t:'';}catch{return '';}});
+ const [bulkFormat,setBulkFormat]=useState<BulkFormat>(()=>{try{const f=JSON.parse(localStorage.getItem('pocket-compose-draft')||'{}').format;return ['auto','lines','blocks'].includes(f)?f:'auto';}catch{return 'auto';}});
  const [cancelling,setCancelling]=useState<string[]>([]);
  const [bulkCancelBusy,setBulkCancelBusy]=useState(false),[bulkCancelMessage,setBulkCancelMessage]=useState('');
  const cancelInFlight=useRef(false),bulkRequest=useRef<Promise<any>|null>(null);
@@ -90,8 +99,9 @@ export default function Studio(){
  const deviceSync=useDeviceSync(vault,{base,onVisibility:localMedia.setHidden,onConnection:address=>{setBase(address);setDraftBase(address);if(connectionEnabled)void connectModel(address,mode);}});
  const [current,setCurrent]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [jobMessage,setJobMessage]=useState('');const [ready,setReady]=useState(false);const [advanced,setAdvanced]=useState(false);const [elapsed,setElapsed]=useState(0);const fileInput=useRef<HTMLInputElement>(null);
  const job=jobs.find(j=>j.id===current&&!j.hidden); const active=job&&['queued','running','unknown'].includes(job.state);const dims=size(quality,aspect);
- useEffect(()=>{try{const p=JSON.parse(localStorage.getItem('pocket-settings')||'{}');if(['video','r2v','image','qwen'].includes(p.mode))setMode(p.mode);if(isLocal&&typeof p.qwenTurbo==='boolean')setQwenTurbo(p.qwenTurbo);if(typeof p.negativePrompt==='string')setNegativePrompt(p.negativePrompt);if(typeof p.guidance==='number'&&p.guidance>=1&&p.guidance<=10)setGuidance(p.guidance);if(p.base){setBase(p.base);setDraftBase(p.base);}if(typeof p.saveFolder==='string')setSaveFolder(p.saveFolder);if(p.workspace===true)setTab(composerMode.bulk?'bulk':'create');if(p.prompt)setPrompt(p.prompt);if(p.duration)setDuration(p.duration);if(p.aspect)setAspect(p.aspect);if(p.quality)setQuality(p.quality);const tp=JSON.parse(localStorage.getItem('pocket-templates')||'[]');if(Array.isArray(tp))setEnabledTemplates(tp);}catch{}setReady(true);},[]);
- useEffect(()=>{if(ready){localStorage.setItem('pocket-settings',JSON.stringify({base,prompt,negativePrompt,guidance,qwenTurbo,duration,aspect,quality,mode,saveFolder,workspace:tab==='create'||tab==='bulk'}));localStorage.setItem('pocket-templates',JSON.stringify(enabledTemplates));}},[ready,base,prompt,negativePrompt,guidance,qwenTurbo,duration,aspect,quality,mode,enabledTemplates,saveFolder,tab]);
+ useEffect(()=>{try{const p=JSON.parse(localStorage.getItem('pocket-settings')||'{}');if(['video','r2v','image','qwen'].includes(p.mode))setMode(p.mode);if(isLocal&&typeof p.qwenTurbo==='boolean')setQwenTurbo(p.qwenTurbo);if(typeof p.negativePrompt==='string')setNegativePrompt(p.negativePrompt);if(typeof p.guidance==='number'&&p.guidance>=1&&p.guidance<=10)setGuidance(p.guidance);if(p.base){setBase(p.base);setDraftBase(p.base);}if(typeof p.saveFolder==='string')setSaveFolder(p.saveFolder);if(['library','references','create','bulk','standalone','settings'].includes(p.activeTab))setTab(p.activeTab);else if(p.workspace===true)setTab(composerMode.bulk?'bulk':'create');if(p.prompt)setPrompt(p.prompt);if(p.duration)setDuration(p.duration);if(p.aspect)setAspect(p.aspect);if(p.quality)setQuality(p.quality);const tp=JSON.parse(localStorage.getItem('pocket-templates')||'[]');if(Array.isArray(tp))setEnabledTemplates(tp);}catch{}setReady(true);},[]);
+ useEffect(()=>{if(ready){localStorage.setItem('pocket-settings',JSON.stringify({base,prompt,negativePrompt,guidance,qwenTurbo,duration,aspect,quality,mode,saveFolder,activeTab:tab,workspace:tab==='create'||tab==='bulk'}));localStorage.setItem('pocket-templates',JSON.stringify(enabledTemplates));}},[ready,base,prompt,negativePrompt,guidance,qwenTurbo,duration,aspect,quality,mode,enabledTemplates,saveFolder,tab]);
+ useEffect(()=>{try{localStorage.setItem('pocket-compose-draft',JSON.stringify({text:bulkDraft,format:bulkFormat}));}catch{setMessage('This browser could not save the bulk draft. Copy important prompts before closing.');}},[bulkDraft,bulkFormat]);
  useEffect(()=>{if(vault.loaded&&saveFolder&&!vault.folders.some(folder=>folder.id===saveFolder))setSaveFolder('');},[vault.loaded,vault.folders,saveFolder]);
  useEffect(()=>{if(vault.legacyLocked){setCurrent(null);setPrompt('');setFile(null);return;}if(vault.loaded){const currentJob=jobs.find(j=>j.id===current);if(!currentJob||!['queued','running','unknown'].includes(currentJob.state)){const candidates=jobs.filter(j=>['queued','running','unknown'].includes(j.state)).sort((a,b)=>a.created-b.created);const pending=candidates.find(j=>j.state==='running')||candidates[0];if(pending)setCurrent(pending.id);}}},[vault.legacyLocked,vault.loaded,jobs.length,jobs.map(j=>j.state).join('|')]);
  useEffect(()=>{if(!file){setPreview('');return;}const u=URL.createObjectURL(file);setPreview(u);return()=>URL.revokeObjectURL(u);},[file]);
@@ -155,7 +165,7 @@ export default function Studio(){
  async function pauseShots(targets:Job[],kind:'now'|'after'){const releases:(()=>Promise<void>)[]=[];try{for(const address of new Set(targets.map(j=>j.base)))releases.push(await podPower.beginQueueAddition(address));await queuePause.pause(targets,kind);}catch(e){setJobMessage((e as Error).message);}finally{for(const release of releases)await release();}}
  async function resumeShots(targets:Job[]){const releases:(()=>Promise<void>)[]=[];try{for(const address of new Set(targets.map(j=>j.base)))releases.push(await podPower.beginQueueAddition(address));await queuePause.resume(targets);}catch(e){setJobMessage((e as Error).message);}finally{for(const release of releases)await release();}}
  async function connect(){await connectModel(draftBase,mode);}
- function switchMode(next:string,selectedQwenTurbo=qwenTurbo){if(next===mode)return;setMode(next);setAspect((next==='image'||next==='qwen')?'square':'landscape');setQuality((next==='image'||next==='qwen')?'high':'draft');setConnected(false);setFile(null);setCurrent(null);setMessage('');if(base)void connectModel(base,next,selectedQwenTurbo);}
+ function switchMode(next:string,selectedQwenTurbo=qwenTurbo){if(next===mode)return;setMode(next);setAspect((next==='image'||next==='qwen')?'square':'landscape');setConnected(false);setFile(null);setCurrent(null);setMessage('');if(base)void connectModel(base,next,selectedQwenTurbo);}
  async function useAsReference(j:Job){if(!j.files?.length)return;setBusy(true);setMessage('');try{const blob=await localMedia.ensure(j,j.files[0]);if(blob.size>15*1024*1024)throw new Error('Reference image must be under 15 MB.');setMode('video');setCurrent(null);setPrompt('');setFile(new File([blob],j.files[0].filename,{type:blob.type}));setSingleOverride(true);setTab('create');if(base)await connectModel(base,'video');}catch(e){setMessage((e as Error).message);setTab(composerMode.bulk?'bulk':'create');}finally{setBusy(false);}}
  async function generate(){setMessage('');if(cancelInFlight.current||cancellationPending){setMessage('Finish cancelling the previous batch on this RunPod before submitting new prompts.');return;}if(vault.legacyLocked){setTab('library');return;}if(!vault.loaded){setMessage('Gallery is loading. Please wait.');return;}if(!connected){setTab('settings');setMessage('Connect your RunPod first.');return;}if(!prompt.trim()){setMessage('Write a prompt first.');return;}setBusy(true);setBulkCancelMessage('');let finishAddition:(()=>Promise<void>)|undefined;try{finishAddition=await podPower.beginQueueAddition(base);const shot=planShot(prompt,shotOptions());const references=shot.references;let image='';if(file&&mode!=='r2v'){const form=new FormData();form.append('base',base);form.append('image',file);const r=await fetch('/api/comfy',{method:'POST',body:form});const d:any=await r.json();if(!r.ok||d.error)throw new Error(d.error||'Image upload failed.');image=(d.subfolder?d.subfolder+'/':'')+d.name;}
  const usedSeed=seed.trim()?Number(seed):newSeed();const effectivePrompt=referencePrompt(applyTemplates(shot.prompt,enabledTemplates,isImage?'image':'video'),references);const d=await api(base,'generate',{prompt:effectivePrompt,negativePrompt:isQwen?(qwenTurboEnabled?'':negativePrompt):undefined,guidance:isQwen?(qwenTurboEnabled?1:guidance):undefined,duration:shot.duration,aspect,quality,turbo,seed:usedSeed,image,mode,qwenTurbo:qwenTurboEnabled,references});const j:Job={device:device||base,turbo:!isImage&&turbo,referenceUsed:isR2V?!!(references.images.length||references.audios.length):!!image,referenceProfile:isR2V?'i'+references.images.length+'-a'+references.audios.length:undefined,referenceCharacterIds:isR2V?shot.characterIds:undefined,durationMapped:true,mode:isImage?'image':'video',workflowId,workflowName:modelName,basePrompt:prompt,negativePrompt:isQwen?(qwenTurboEnabled?'':negativePrompt):undefined,guidance:isQwen?(qwenTurboEnabled?1:guidance):undefined,templates:enabledTemplates,folder:vault.folders.some(f=>f.id===saveFolder)?saveFolder:undefined,seedMapped:true,id:d.prompt_id,base,prompt:effectivePrompt,created:Date.now(),state:'queued',duration:shot.duration,aspect,quality,seed:usedSeed};setJobs(prev=>[j,...prev]);setCurrent(j.id);setFocusJobKey(j.id);setJobMessage('Submitted to ComfyUI');}catch(e){setMessage((e as Error).message);}finally{await finishAddition?.();setBusy(false);}}
@@ -218,12 +228,18 @@ export default function Studio(){
  const isCreation=tab==='create'||tab==='bulk';
  const recentJob=job&&(job.folder||'')===saveFolder?job:
   jobs.find(item=>!item.hidden&&(item.folder||'')===saveFolder);
- useEffect(()=>{if(!isLocal)pageRef.current?.scrollTo(0,0);else window.scrollTo(0,0);},[tab]);
+ useEffect(()=>{const frame=requestAnimationFrame(()=>{if(!isLocal)pageRef.current?.scrollTo(0,tabPositions.current[tab]||0);else window.scrollTo(0,tabPositions.current[tab]||0);});return()=>cancelAnimationFrame(frame);},[tab]);
+ function markProject(id:string){if(!id)return;const next={...recent,[id]:Date.now()};setRecent(next);try{localStorage.setItem('pocket-recent-projects',JSON.stringify(next));}catch{setMessage('This browser could not remember recent projects.');}}
+ function chooseProject(id:string){markProject(id);setSaveFolder(id);}
+ function newProject(name:string){const folder={id:localId(),name};vault.saveProjectChanges({jobs:vault.jobs,folders:[...vault.folders,folder],characters:vault.characters,characterIds:vault.characterIds});chooseProject(folder.id);}
+ function navigate(next:string){tabPositions.current[tab]=isLocal?window.scrollY:pageRef.current?.scrollTop||0;setTab(next);}
+
  const lockedForSubmit=busy||refBusy||checking||bulkState.adding||bulkCancelBusy||queuePause.busy;
- function openProject(project?:string){setSingleOverride(false);setSaveFolder(project||'');setMessage('');setTab(composerMode.bulk?'bulk':'create');}
- function openCreate(project?:string){setSingleOverride(false);setSaveFolder(project||'');setMessage('');setTab('standalone');}
+ function openProject(project?:string){setSingleOverride(false);chooseProject(project||'');setMessage('');setTab(composerMode.bulk?'bulk':'create');}
+ function openCreate(project?:string){setSingleOverride(false);chooseProject(project||'');setMessage('');setTab('standalone');}
  const nav=[
   {id:'library',label:'Projects',icon:Film},
+  {id:'references',label:'References',icon:UserRound},
   {id:'create',label:'Workspace',icon:Clapperboard},
   {id:'standalone',label:'Create',icon:Plus},
   {id:'settings',label:'Settings',icon:Settings2},
@@ -233,7 +249,7 @@ export default function Studio(){
  {composerMode.error&&<p className="error" role="status">{composerMode.error}</p>}
  <details className="workspace-settings"><summary>{modelName} · {isImage?'Image':duration+'s default'} · {quality}</summary><div className="mode-switch" aria-label="Generation type"><button disabled={checking||busy||refBusy||!!active||bulkState.adding} className={mode==='video'?'active':''} onClick={()=>switchMode('video')}><Film size={16}/><span>Video<small>MiniMax H3</small></span>{mode==='video'&&<Check size={14}/>}</button><button disabled={checking||busy||refBusy||!!active||bulkState.adding} className={isR2V?'active':''} onClick={()=>switchMode('r2v')}><Film size={16}/><span>Reference<small>Photos + voices</small></span>{isR2V&&<Check size={14}/>}</button><button disabled={checking||busy||refBusy||!!active||bulkState.adding} className={mode==='image'?'active':''} onClick={()=>switchMode('image')}><ImagePlus size={16}/><span>Image<small>Z-Image Turbo</small></span>{mode==='image'&&<Check size={14}/>}</button><button disabled={checking||busy||refBusy||!!active||bulkState.adding} className={isQwen?'active':''} onClick={()=>switchMode('qwen')}><ImagePlus size={16}/><span>Qwen Image<small>{qwenTurboEnabled?'2.1 Turbo · 8 steps':'2.1 · negative prompt'}</small></span>{isQwen&&<Check size={14}/>}</button></div><div className="workflow-current-label">{isBulk?'Bulk generation':'Single generation'} · {modelName}</div></details>
  {!connected&&<button className="connect-banner" onClick={()=>setTab('settings')}><span className="banner-icon"><Wifi size={19}/></span><span><strong>Connect your RunPod.</strong><small>Check your connection before creating.</small></span><ArrowUpRight size={20}/></button>}
- {isR2V&&<details className="workspace-settings"><summary>{activeCharacterIds.length?activeCharacterIds.map((id,index)=>'Picture '+(index+1)+' · '+(vault.characters.find(c=>c.id===id)?.name||'Reference')).join(' / '):'Character references'}</summary><CharacterReferences characters={vault.characters} selected={vault.characterIds} base={base} connected={connected} disabled={busy||checking||bulkState.adding} locked={vault.legacyLocked||!vault.loaded} onSelected={vault.setCharacterIds} onSave={c=>vault.setCharacters(prev=>prev.some(item=>item.id===c.id)?prev.map(item=>item.id===c.id?c:item):[...prev,c])} onRemoveAll={ids=>{const removing=new Set(ids);vault.setCharacters(prev=>prev.filter(c=>!removing.has(c.id)));vault.setCharacterIds(prev=>prev.filter(id=>!removing.has(id)));}} onRemove={id=>{vault.setCharacters(prev=>prev.filter(c=>c.id!==id));vault.setCharacterIds(prev=>prev.filter(x=>x!==id));}} onBusy={setRefBusy}/></details>}
+ {isR2V&&<ReferenceSelector characters={vault.characters} selected={vault.characterIds} base={base} disabled={busy||checking||refBusy||bulkState.adding} onSelected={vault.setCharacterIds} onManage={()=>navigate('references')}/>}
 <section className="panel editor">{!isBulk&&<><div className="prompt-entry-heading"><label className="field-label" htmlFor="prompt">Your prompt <span>{isImage?'Describe the subject, light & style.':'Include dialogue & sound, if you like.'}</span></label><div className="prompt-tools"><PasteButton onPaste={setPrompt} disabled={lockedForSubmit}/><button className="text-button" onClick={()=>setPrompt('')} disabled={lockedForSubmit||!prompt}>Clear</button></div></div><textarea id="prompt" maxLength={20000} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={isImage?'A cinematic portrait beside a rainy café window. Warm light, natural skin texture, soft reflections…':'A rain-soaked city at midnight. A stranger steps off the last bus… Describe the scene, camera, movement and sound.'}/><div className="prompt-footer"><span>{prompt.length.toLocaleString()} / 20,000</span></div><ImprovePrompt service={aiAssistant} prompt={prompt} context={JSON.stringify({model:modelName,mode,duration:isImage?undefined:duration,aspect,quality,references:isR2V?activeCharacterIds.map((id,index)=>({name:vault.characters.find(c=>c.id===id)?.name,picture:index+1})):[]})} onUse={setPrompt}/><ShotPreview prompts={prompt.trim()?[prompt]:[]} options={shotOptions()}/><div className="ideas">{(isImage?['Cinematic portrait','Rainy city','Product photography']:samples).map((s,i)=><button key={s} onClick={()=>setPrompt(isImage?['Cinematic close-up portrait of an adult woman with wavy brown hair beside a rainy café window. Navy wool coat, thoughtful expression, natural skin texture, warm light, shallow depth of field, realistic photography. No text or logos.','A quiet Canadian city street at midnight after rain. Empty sidewalks, warm café lights reflected on wet pavement, a bus stop in the distance, cinematic wide shot, realistic photography. No text or logos.','Studio product photograph of a matte black perfume bottle on dark wet stone, narrow warm backlight, subtle water droplets, precise reflections and deep shadows. Premium editorial photography, no label, no text.'][i]:samplePrompts[i])}><Sparkles size={11}/>{s}</button>)}</div></>}
  <div hidden={!isBulk}><BulkPanel beforeQueue={qualityControl} onCancel={cancelBulk} cancelling={bulkCancelBusy} cancelMessage={bulkCancelStatus} alwaysOpen showQueue={standalone} text={bulkDraft} onText={setBulkDraft} format={bulkFormat} onFormat={setBulkFormat} jobs={jobs.filter(j=>!j.hidden&&(j.folder||'')===saveFolder)} onStart={enqueueBulk} onStop={()=>{stopBulk.current=true;}} state={bulkState} disabled={lockedForSubmit||cancellationPending||!connected||vault.legacyLocked||!vault.loaded} recovering={recovering} onRecover={recoverBulk} shotOptions={shotOptions()} hasUncertain={jobs.some(j=>['submitting','submission_unknown'].includes(j.state))}/></div>
  {supportsReference&&<><input type="file" accept="image/jpeg,image/png,image/webp" ref={fileInput} hidden onChange={e=>selectFile(e.target.files?.[0])}/>{preview?<div className="reference-loaded"><img src={preview} alt="Reference first frame"/><div><strong>{file?.name}</strong><small>Reference first frame</small></div><button className="icon-button" aria-label="Remove reference image" onClick={()=>{setFile(null);if(fileInput.current)fileInput.current.value='';}}><X size={18}/></button></div>:<button className="reference" onClick={()=>fileInput.current?.click()}><ImagePlus size={22}/><span><strong>Add a reference image</strong><small>Optional first frame · JPG, PNG, WebP</small></span><Plus size={18}/></button>}</>}
@@ -247,9 +263,9 @@ export default function Studio(){
  </details>{message&&<div className="error" role="alert"><AlertCircle size={17}/><span>{message}</span></div>}{!isBulk&&qualityControl}<button hidden={isBulk} className="generate" onClick={generate} disabled={lockedForSubmit||cancellationPending||!!active||!vault.loaded}>{busy?<LoaderCircle className="spin" size={19}/>:<Sparkles size={19}/>} {busy?(file?'Uploading & submitting…':'Submitting…'):active?'Generation in progress':isImage?'Generate image':'Generate video'}<ArrowUpRight size={19}/></button><p className="cost-note">{vault.legacyLocked?'Gallery is locked. Unlock it before creating. ' : ''}Uses your RunPod GPU. No generation starts until you tap.</p></section>
  <details className="workspace-settings"><summary>Generation timing</summary> <Timing jobs={jobs} current={job} elapsed={elapsed} candidate={{id:'timing-current',guidance:isQwen?(qwenTurboEnabled?1:guidance):undefined,mode:isImage?'image':'video',workflowId,base,prompt,created:Date.now(),state:'draft',duration,seed:0,quality,aspect,device:device||base,turbo:!isImage&&turbo,referenceUsed:isR2V?activeCharacterIds.length>0:!!file,referenceProfile:refProfile,durationMapped:true}}/></details>
  </>;
- return <DeviceLibraryProvider value={localMedia}><div className={'shell'+(isLocal?' local-studio-shell':' studio-runpod-shell')+(isCreation?' studio-workspace-shell':'')}><header className="topbar"><a href={isLocal?"/local":"/"} className="brand"><span className="brand-icon">{isLocal?<MonitorPlay size={23}/>:<Clapperboard size={23}/>}</span><span>pocket<span className="brand-light"> studio</span><small>{isLocal?'LOCAL · PC':'VERSION 10.3.2 · STUDIO'}</small></span></a>{isLocal?<button disabled={galleryBusy||lockedForSubmit} className={'status '+(connected?'online':'')} onClick={()=>setTab('settings')}><span className="dot"/>{checking?'Checking…':connected?(isLocal?'PC connected':'RunPod connected'):(isLocal?'Connect PC':'Connect RunPod')}<ChevronRight size={14}/></button>:<RunPodStatus service={podPower} connected={connected} checking={checking} open={podPanel} onOpen={setPodPanel} enabled={connectionEnabled} onToggle={toggleConnection} disabled={galleryBusy||lockedForSubmit} queueBusy={autoStopQueueBusy(lockedForSubmit,jobs,base)} onSettings={()=>setTab('settings')}/>}</header>
- <nav className="navigation" aria-label="Studio">{nav.map(n=><button key={n.id} disabled={lockedForSubmit||galleryBusy} className={(tab===n.id||n.id==='create'&&isCreation)?'selected':''} onClick={()=>{setPrivateOpen(false);if(n.id==='library')setMediaProject('');if(n.id==='create'||n.id==='standalone')setSingleOverride(false);setTab(n.id==='create'&&composerMode.bulk?'bulk':n.id);setMessage('');}}><n.icon size={18}/>{n.label}</button>)}</nav>
- <main ref={pageRef}>{isCreation&&<ProjectWorkspace
+ return <DeviceLibraryProvider value={localMedia}><div className={'shell'+(isLocal?' local-studio-shell':' studio-runpod-shell')+(isCreation?' studio-workspace-shell':'')+(keyboardOpen?' phone-keyboard-open':'')}><header className="topbar"><a href={isLocal?"/local":"/"} className="brand"><span className="brand-icon">{isLocal?<MonitorPlay size={23}/>:<Clapperboard size={23}/>}</span><span>pocket<span className="brand-light"> studio</span><small>{isLocal?'LOCAL · PC':'RunPod'}</small></span></a>{isLocal?<button disabled={galleryBusy||lockedForSubmit} className={'status '+(connected?'online':'')} onClick={()=>setTab('settings')}><span className="dot"/>{checking?'Checking…':connected?(isLocal?'PC connected':'RunPod connected'):(isLocal?'Connect PC':'Connect RunPod')}<ChevronRight size={14}/></button>:<RunPodStatus service={podPower} connected={connected} checking={checking} open={podPanel} onOpen={setPodPanel} enabled={connectionEnabled} onToggle={toggleConnection} disabled={galleryBusy||lockedForSubmit} queueBusy={autoStopQueueBusy(lockedForSubmit,jobs,base)} onSettings={()=>setTab('settings')}/>}</header>
+ <nav className="navigation" aria-label="Studio">{nav.map(n=><button key={n.id} disabled={lockedForSubmit||galleryBusy} className={(tab===n.id||n.id==='create'&&isCreation)?'selected':''} onClick={()=>{setPrivateOpen(false);if(n.id==='library')setMediaProject('');if(n.id==='create'||n.id==='standalone')setSingleOverride(false);navigate(n.id==='create'&&composerMode.bulk?'bulk':n.id);setMessage('');}}><n.icon size={18}/>{n.label}</button>)}</nav>
+ <main ref={pageRef} onScroll={e=>{tabPositions.current[tab]=e.currentTarget.scrollTop;}}><section className="references-page" hidden={tab!=='references'} aria-label="References"><h1>References</h1><p className="page-intro">Prepare your cast, backgrounds and props before writing prompts. Device copies stay available with the pod off.</p><CharacterReferences characters={vault.characters} selected={vault.characterIds} base={base} connected={connected} disabled={busy||checking||bulkState.adding} locked={vault.legacyLocked||!vault.loaded} onSelected={vault.setCharacterIds} onSave={c=>vault.setCharacters(prev=>prev.some(item=>item.id===c.id)?prev.map(item=>item.id===c.id?c:item):[...prev,c])} onRemoveAll={ids=>{const removing=new Set(ids);vault.setCharacters(prev=>prev.filter(c=>!removing.has(c.id)));vault.setCharacterIds(prev=>prev.filter(id=>!removing.has(id)));}} onRemove={id=>{vault.setCharacters(prev=>prev.filter(c=>c.id!==id));vault.setCharacterIds(prev=>prev.filter(x=>x!==id));}} onBusy={setRefBusy}/></section>{isCreation&&<ProjectWorkspace
    jobs={jobs}
    folders={vault.folders}
    folder={saveFolder}
@@ -257,7 +273,9 @@ export default function Studio(){
    busy={lockedForSubmit}
    focusJobKey={focusJobKey}
    onFocusConsumed={()=>setFocusJobKey('')}
-   onFolder={id=>{setSingleOverride(false);setSaveFolder(id);}}
+   onFolder={id=>{setSingleOverride(false);chooseProject(id);}}
+   recentProjects={recent}
+   onNewProject={newProject}
    onMode={bulk=>{setSingleOverride(false);composerMode.choose(bulk);setTab(bulk?'bulk':'create');}}
    onProjects={()=>{setMediaProject('');setTab('library');}}
    onManage={()=>{setMediaProject(saveFolder||'unfiled');setTab('library');}}
@@ -279,13 +297,7 @@ export default function Studio(){
  {standalone&&<section className="standalone-create" aria-label="Create">
   <header className="standalone-create-header">
    <h1>Create</h1>
-   <label className="workspace-project-select">
-    <span>Project</span>
-    <select aria-label="Save to project" value={saveFolder} disabled={lockedForSubmit} onChange={e=>setSaveFolder(e.target.value)}>
-     <option value="">Unfiled</option>
-     {vault.folders.map(folder=><option key={folder.id} value={folder.id}>{folder.name}</option>)}
-    </select>
-   </label>
+   <ProjectPicker folders={vault.folders} value={saveFolder} recent={recent} disabled={lockedForSubmit} label="Save to project" onChange={chooseProject} onCreate={newProject}/>
    <div className="composer-modes">
     <button aria-pressed={!composerMode.bulk} disabled={lockedForSubmit} onClick={()=>composerMode.choose(false)}>Single</button>
     <button aria-pressed={composerMode.bulk} disabled={lockedForSubmit} onClick={()=>composerMode.choose(true)}>Bulk</button>
@@ -307,7 +319,7 @@ export default function Studio(){
  </section>}
  {tab==='settings'&&<section className="settings-page">
   <h1>Settings</h1>
-  <div className="settings-primary"><section className="panel settings-connection" aria-label="RunPod connection">
+  <div className="settings-primary"><SettingsGroup title="Connection" status={connected?'Connected':'Not connected'} initiallyOpen={!connected}><section className="panel settings-connection" aria-label="RunPod connection">
    <h2><Link2 size={20}/> {isLocal?'Local ComfyUI connection':'RunPod connection'}</h2>
    {isLocal&&<p>On this PC use http://127.0.0.1:8188. On your phone use your private Tailscale Serve HTTPS address. Your connection is saved on this device.</p>}<label className="field-label" htmlFor="base">ComfyUI URL</label>
    <input id="base" type="url" value={draftBase} autoCapitalize="none" autoCorrect="off" spellCheck={false}
@@ -318,11 +330,11 @@ export default function Studio(){
    </button>
    {connected&&<p className="settings-connected" role="status"><Check size={16}/> Connected · {device}</p>}
   </section>
-  {!isLocal&&<PodControls service={podPower} disabled={lockedForSubmit||cancelling.length>0}/>}
-  <DeviceSync service={deviceSync}/>
-  <AISettings service={aiAssistant}/></div>
-  <div className="settings-secondary"><ThemeSettings service={theme}/>
-  <section className="panel settings-connection project-grid-settings" aria-label="Projects grid">
+  </SettingsGroup>{!isLocal&&<SettingsGroup title="RunPod power" status={podPower.selectedPod?.status||'Set up access'}><PodControls service={podPower} disabled={lockedForSubmit||cancelling.length>0}/></SettingsGroup>}
+  <SettingsGroup title="Device sync"><DeviceSync service={deviceSync}/></SettingsGroup>
+  <SettingsGroup title="AI prompt assistant" status={aiAssistant.configured?'Key saved':'Optional'}><AISettings service={aiAssistant}/></SettingsGroup></div>
+  <div className="settings-secondary"><SettingsGroup title="Appearance"><ThemeSettings service={theme}/></SettingsGroup>
+  <SettingsGroup title="Project grid"><section className="panel settings-connection project-grid-settings" aria-label="Projects grid">
    <h2>Projects grid</h2>
    <div className="two-cols">
     <label className="field-label">Phone columns
@@ -337,14 +349,13 @@ export default function Studio(){
     </label>
    </div>
   </section>
-  <h2 className="settings-section-title">Storage</h2>
-  <DeviceStorage vault={vault}/>
-  <FolderExportSettings service={folderExport}/>
-  <CleanupGuide/>
-  <EraseDeviceSettings disabled={busy||refBusy||galleryBusy||bulkState.adding||!!localMedia.copying}/>
+  </SettingsGroup><h2 className="settings-section-title">Storage</h2>
+  <SettingsGroup title="Device storage & project backup"><DeviceStorage vault={vault}/><FolderExportSettings service={folderExport}/></SettingsGroup>
+  <SettingsGroup title="Pod cleanup"><CleanupGuide/></SettingsGroup>
+  <SettingsGroup title="Erase this device’s app data"><EraseDeviceSettings disabled={busy||refBusy||galleryBusy||bulkState.adding||!!localMedia.copying}/></SettingsGroup>
   </div>
  </section>}
  {(tab==='library'||tab==='private'&&privateOpen)&&<Gallery projectColumns={projectColumns} onBusy={setGalleryBusy} currentBase={base} key={tab+'-'+mediaProject} initialFolder={mediaProject||undefined} privateView={tab==='private'&&privateOpen} onClosePrivate={()=>{setPrivateOpen(false);setTab('library');void vault.lock().catch(e=>setMessage(e.message));}} vault={vault} busy={busy||!!active} onReuse={reuse} onReference={useAsReference} onCreate={openCreate} onOpenProject={mediaProject?undefined:openProject}/>}
 
- <CompletionAlerts showPreferences={tab==='settings'} jobs={jobs} loaded={vault.loaded} locked={vault.legacyLocked} onOpen={()=>{setPrivateOpen(false);setTab('library');}}/><footer className="footer"><button className="footer-brand" disabled={refBusy||galleryBusy} onClick={()=>setPrivatePrompt(true)}>POCKET STUDIO · VERSION 10.3.2</button></footer></main>{privatePrompt&&<PrivateAccess vault={vault} onClose={()=>setPrivatePrompt(false)} onOpen={()=>{setPrivatePrompt(false);setPrivateOpen(true);setTab('private');}}/>}</div></DeviceLibraryProvider>;
+ <CompletionAlerts showPreferences={tab==='settings'} jobs={jobs} loaded={vault.loaded} locked={vault.legacyLocked} onOpen={()=>{setPrivateOpen(false);setTab('library');}}/><footer className="footer"><button className="footer-brand" disabled={refBusy||galleryBusy} onClick={()=>setPrivatePrompt(true)}>POCKET STUDIO · VERSION 10.3.2</button></footer></main><QueueStrip jobs={jobs} onOpen={target=>{openProject(target.folder);setFocusJobKey(target.batchId?target.batchId+':'+target.batchIndex:target.id);}}/>{privatePrompt&&<PrivateAccess vault={vault} onClose={()=>setPrivatePrompt(false)} onOpen={()=>{setPrivatePrompt(false);setPrivateOpen(true);setTab('private');}}/>}</div></DeviceLibraryProvider>;
 }

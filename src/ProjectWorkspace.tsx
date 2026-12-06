@@ -1,3 +1,5 @@
+import ProjectPicker from './ProjectPicker';
+import {finishClock, type RecentProjects} from './mobile-model';
 import Timing from './Timing';
 import {createPortal} from 'react-dom';
 import {isLocal,localStorage} from './local-mode';
@@ -56,6 +58,8 @@ type Props = {
   busy: boolean;
   composer: ReactNode;
   onFolder: (id: string) => void;
+  onNewProject?: (name: string) => void;
+  recentProjects?: RecentProjects;
   onMode: (bulk: boolean) => void;
   onProjects: () => void;
   onManage: () => void;
@@ -82,7 +86,6 @@ export default function ProjectWorkspace(p: Props) {
   const [pendingFocus,setPendingFocus]=useState('');
   const [filter, setFilter] = useState<'scenes' | 'queue' | 'failed'>('scenes');
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState('');
   const [timingSelection,setTimingSelection]=useState('');
   const timingDialog=useRef<HTMLElement>(null);
@@ -92,6 +95,15 @@ export default function ProjectWorkspace(p: Props) {
   const [showComposer, setShowComposer] = useState(true);
   const [now, setNow] = useState(Date.now);
   const feed = useRef<HTMLDivElement>(null);
+  const composerPanel = useRef<HTMLElement>(null);
+  const mobileSheet = mobileComposer && window.matchMedia('(max-width: 760px)').matches;
+  useEffect(()=>{
+    if(!mobileSheet)return;
+    const previous=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;document.body.style.overflow='hidden';
+    composerPanel.current?.querySelector<HTMLElement>('.workspace-mobile-fold')?.focus({preventScroll:true});
+    const key=(e:KeyboardEvent)=>{if(document.querySelector('.modal-backdrop'))return;if(e.key==='Escape')setMobileComposer(false);if(e.key==='Tab'){const controls=Array.from(composerPanel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea,select,summary')||[]).filter(el=>el.getClientRects().length);const first=controls[0],last=controls.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};
+    window.addEventListener('keydown',key);return()=>{document.body.style.overflow=overflow;window.removeEventListener('keydown',key);previous?.focus({preventScroll:true});};
+  },[mobileSheet]);
   const preview = useRef<HTMLElement>(null);
   const closePreviewRef=useRef<()=>void>(()=>{});
   const items = useMemo(() => galleryItems(p.jobs, p.folder || 'unfiled','all','',sort), [p.jobs, p.folder, sort]);
@@ -101,8 +113,7 @@ export default function ProjectWorkspace(p: Props) {
   const cancelCount = items.filter(canCancelBulk).length;
   const failed = items.filter(job => FAILED.has(job.state));
   const visible = filter === 'queue' ? queue : filter === 'failed' ? failed : items.filter(job => !FAILED.has(job.state));
-  const query = search.trim().toLowerCase();
-  const showing = query ? visible.filter(job => (creationLabel(job)+' '+creationTitle(job)).toLowerCase().includes(query)) : visible;
+  const showing = visible;
   const selectedJob = items.find(job => jobKey(job) === selected && job.files?.length);
   const timingJob=items.find(job=>jobKey(job)===timingSelection);
   const running = queue.filter(job => job.state === 'running');
@@ -115,7 +126,8 @@ export default function ProjectWorkspace(p: Props) {
   }, [samples, p.jobs]);
 
   const remaining=queueRemaining(p.jobs,samples,now);
-  const activeRunning=p.jobs.filter(j=>!j.hidden&&j.state==='running').length;
+  const finish=finishClock(remaining.seconds,remaining.overdue,remaining.count,now);
+  const activeRunning=p.jobs.filter(j=>!j.hidden&&ACTIVE.has(j.state)).length;
   useEffect(() => {
     if (!activeRunning) return;
     setNow(Date.now());
@@ -127,7 +139,6 @@ export default function ProjectWorkspace(p: Props) {
     setLimit(position?.limit ?? PAGE_SIZE);
     setSelected('');
     setFilter('scenes');
-    setSearch('');
     const frame = requestAnimationFrame(() => {
       if (feed.current) feed.current.scrollTop = position?.top ?? 0;
     });
@@ -142,7 +153,6 @@ export default function ProjectWorkspace(p: Props) {
     setMobileComposer(false);
     setSelected('');
     setFilter('scenes');
-    setSearch('');
     setLimit(current=>Math.max(current,index+1));
     setPendingFocus(p.focusJobKey);
   },[p.focusJobKey,items]);
@@ -192,7 +202,6 @@ export default function ProjectWorkspace(p: Props) {
   function jump(job: Job) {
     const index = items.filter(item => !FAILED.has(item.state)).indexOf(job);
     setFilter('scenes');
-    setSearch('');
     setLimit(current => Math.max(current, index + 1));
     requestAnimationFrame(() => document.getElementById('shot-' + jobKey(job))?.scrollIntoView({block: 'nearest'}));
   }
@@ -202,16 +211,18 @@ export default function ProjectWorkspace(p: Props) {
       <div className="workspace-project-row">
        <div className="workspace-project-group">
         <button className="button secondary workspace-back" aria-label="Back to projects" onClick={p.onProjects} disabled={p.busy}><ArrowLeft size={16}/></button>
-        <label className="workspace-project-select">
-         <select aria-label="Current project" value={p.folder} disabled={p.busy} onChange={e=>p.onFolder(e.target.value)}>
-          <option value="">Unfiled</option>{p.folders.map(folder=><option key={folder.id} value={folder.id}>{folder.name}</option>)}
-         </select>
-        </label>
+        <ProjectPicker folders={p.folders} value={p.folder} recent={p.recentProjects||{}} disabled={p.busy} label="Current project" onChange={p.onFolder} onCreate={name=>{if(!p.onNewProject)throw Error('Project creation unavailable.');p.onNewProject(name);}}/>
        </div>
-       <input type="search" aria-label="Find a scene" placeholder="Find a scene…" value={search} onChange={e=>{setSearch(e.target.value);setLimit(PAGE_SIZE);}}/>
+       <details className="workspace-view-menu"><summary>View <ChevronDown size={15}/></summary>         <div className="workspace-view-tools">
+          {<label className="local-scene-layout">Sort<select aria-label="Sort scenes" value={sort} onChange={e=>{const next=e.target.value as GallerySort;setSort(next);setLimit(PAGE_SIZE);try{localStorage.setItem('pocket-workspace-sort',next);}catch{}}}><option value="scene">Scene order</option><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>}
+          {<label className="local-scene-layout">Layout<select aria-label="Scene layout" value={sceneColumns} onChange={e=>{setSceneColumns(e.target.value);try{localStorage.setItem('pocket-scene-columns',e.target.value);}catch{}}}><option value="auto">Auto</option><option value="1">List</option><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label>}
+         </div>
+       </details>
       </div>
       <div className="workspace-action-row">
        <time className="workspace-remaining" aria-label="Estimated time remaining for all running and queued generations" title={remaining.seconds===null?'Waiting for matching timing history or queue status':"Estimated remaining across all projects. Parallel pods overlap; paused shots excluded. Unknown start times use the full average. A plus means a running shot exceeded its estimate."}><Clock3 size={15}/>{remaining.seconds===null?'—:—':'≈ '+queueClock(remaining.seconds)+(remaining.overdue?'+':'')}</time>
+       {remaining.count>0&&<span className="workspace-finish">{finish?'Finish ≈ '+finish:remaining.overdue?'Updating estimate…':'Finish estimate unavailable'}</span>}
+       {running.length>0&&<button className="text-button running-shot-link" onClick={()=>jump(running[0])}>Running shot</button>}
        <button className="button primary local-mobile-compose" onClick={compose}><Plus size={17}/>Compose</button>
        {p.onPause&&<div className="workspace-pause-controls"><details><summary title="Pause or resume shots"><Pause size={14}/>Pause</summary><div className="workspace-pause-menu"><label className="field-label">Shots to control<select value={pauseBatch} onChange={e=>setPauseBatch(e.target.value)}><option value="">All shots in this project</option>{pauseBatches.map((id,i)=><option key={id} value={id}>Batch {i+1} · {new Date(items.find(j=>j.batchId===id)!.created).toLocaleString()}</option>)}</select></label><div className="workspace-pause-actions"><button className="button secondary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['queued','running','unknown','pausing'].includes(j.state))} onClick={()=>void p.onPause?.(pauseItems,'after')}>Pause after current</button><button className="button secondary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['queued','running','unknown','pausing'].includes(j.state))} onClick={()=>void p.onPause?.(pauseItems,'now')}>Pause all now</button><button className="button primary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['paused','resuming'].includes(j.state))} onClick={()=>void p.onResume?.(pauseItems)}>Resume paused shots</button></div><p>Pause after current lets the running shot finish. Pause now restarts interrupted shots from the beginning when resumed. Wait for pause confirmation before stopping RunPod. Pod start never resumes shots automatically.</p></div></details></div>}
        {cancelCount>0&&<button className="button danger workspace-cancel-all" disabled={p.bulkCancelBusy||p.pauseBusy} onClick={()=>void p.onCancelBulk()}><Square size={14}/>{p.bulkCancelBusy?'Cancelling…':'Cancel · '+cancelCount}</button>}
@@ -238,18 +249,15 @@ export default function ProjectWorkspace(p: Props) {
           {failed.length > 0 && <button aria-pressed={filter === 'failed'} onClick={() => {setFilter('failed'); setLimit(PAGE_SIZE);}} title="Failed and stopped scenes">Failed <span className="workspace-tab-count">{failed.length}</span></button>}
           <button className="workspace-mobile-manage" onClick={p.onManage} disabled={p.busy}>Manage</button>
          </div>
-         <div className="workspace-view-tools">
-          {<label className="local-scene-layout">Sort<select aria-label="Sort scenes" value={sort} onChange={e=>{const next=e.target.value as GallerySort;setSort(next);setLimit(PAGE_SIZE);try{localStorage.setItem('pocket-workspace-sort',next);}catch{}}}><option value="scene">Scene order</option><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>}
-          {<label className="local-scene-layout">Layout<select aria-label="Scene layout" value={sceneColumns} onChange={e=>{setSceneColumns(e.target.value);try{localStorage.setItem('pocket-scene-columns',e.target.value);}catch{}}}><option value="auto">Auto</option><option value="1">List</option><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label>}
-         </div>
+
         </div>
         {p.connectionNote && queue.length > 0 && <p className="workspace-note" role="status">{p.connectionNote}</p>}
         {needsRecovery && <button className="button secondary" onClick={p.onRecover} disabled={p.recovering || p.busy}>
           <RotateCcw size={15}/>{p.recovering ? 'Checking queue…' : 'Recover queue status'}
         </button>}
         {!showing.length && <div className="workspace-empty">
-          <Film size={30}/><h2>{query ? 'No matching scenes' : filter === 'queue' ? 'Queue is clear' : 'Your scenes appear here'}</h2>
-          {!query && filter !== 'queue' && <button className="button primary" onClick={compose}><Plus size={16}/>Create a scene</button>}
+          <Film size={30}/><h2>{filter === 'queue' ? 'Queue is clear' : 'Your scenes appear here'}</h2>
+          {filter !== 'queue' && <button className="button primary" onClick={compose}><Plus size={16}/>Create a scene</button>}
         </div>}
         <div className="workspace-shots local-scene-grid" data-columns={sceneColumns}>
           {showing.slice(0, limit).map(job => {
@@ -273,16 +281,15 @@ export default function ProjectWorkspace(p: Props) {
                   <Square size={12}/>Stop
                 </button>}
                 </div>
-                {FAILED.has(job.state) && <button className="text-button" disabled={p.busy} onClick={() => {p.onReuse(job); compose();}}>
-                  <RotateCcw size={13}/>Reuse prompt
-                </button>}
+                {!ACTIVE.has(job.state)&&job.state!=='pausing'&&job.state!=='resuming'&&<details className="shot-more"><summary aria-label={'More actions for '+creationLabel(job)}>•••</summary><div><button className="text-button" disabled={p.busy} onClick={()=>{p.onReuse(job);compose();}}>Reuse prompt</button>{job.mode==='image'&&ready&&<button className="text-button" disabled={p.busy} onClick={()=>{p.onReference(job);compose();}}>Use as reference</button>}<button className="text-button" disabled={p.busy} onClick={p.onManage}>Manage / move / delete</button></div></details>}
               </div>
             </article>;
           })}
         </div>
         {showing.length > limit && <button className="button secondary workspace-more" onClick={() => setLimit(n => n + PAGE_SIZE)}>Show more · {limit} / {showing.length}</button>}
       </div>
-      <aside className={'workspace-composer' + (mobileComposer ? ' composer-mobile-open' : '')}>
+      {mobileSheet&&<button className="composer-sheet-backdrop" aria-label="Close composer" tabIndex={-1} onClick={()=>setMobileComposer(false)}/>}
+      <aside ref={composerPanel} role={mobileSheet?'dialog':undefined} aria-modal={mobileSheet?true:undefined} aria-label={mobileSheet?'Compose scenes':undefined} className={'workspace-composer' + (mobileComposer ? ' composer-mobile-open' : '')}>
         <div className="composer-controls">
           <button className="text-button workspace-desktop-fold" onClick={() => setShowComposer(value => !value)} aria-expanded={showComposer}>
             {showComposer ? 'Hide composer' : 'Compose'} <ChevronDown size={14}/>

@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {HardDrive, Upload, Trash2, Download} from 'lucide-react';
-import {cacheUploadedReference, copyForCharacter, deleteReferenceCopy, getReferenceCopy, hasCompleteReferenceCopy, type ReferenceCopy} from './reference-copies';
+import {cacheUploadedReference, copyForCharacter, deleteReferenceCopy, getReferenceCopy, hasCompleteReferenceCopy, setReferenceCollection, type ReferenceCopy} from './reference-copies';
 import {restoreReferenceCopy} from './reference-import';
 import {storageMessage} from './media-db';
 import {localId} from './gallery-model';
@@ -9,6 +9,7 @@ import ReferenceMedia from './ReferenceMedia';
 import './reference-copies.css';
 type Props = {copies: ReferenceCopy[]; storageError: string; characters: Character[]; base: string; connected: boolean; disabled: boolean; locked: boolean; onSave: (character: Character) => void; onBusy: (busy: boolean) => void};
 export default function DeviceReferenceCopies(props: Props) {
+  const [query,setQuery]=useState(''),[collection,setCollection]=useState(''),[chosen,setChosen]=useState<string[]>([]);
   const [busy, setBusy] = useState(false), [note, setNote] = useState(''), [error, setError] = useState(''), [names, setNames] = useState<Record<string, string>>({});
   const running = useRef(false), alive = useRef(true), abort = useRef<AbortController | null>(null), live = useRef(props); live.current = props;
   useEffect(() => { alive.current = true; return () => { alive.current = false; abort.current?.abort(); props.onBusy(false); }; }, [props.onBusy]);
@@ -17,6 +18,10 @@ export default function DeviceReferenceCopies(props: Props) {
   const current = props.characters.filter(character => character.base === props.base);
   const missing = current.filter(character => !hasCompleteReferenceCopy(copyForCharacter(props.copies, character), character));
   const notOnPod = props.copies.filter(copy => !current.some(character => copy.characterIds.includes(character.id)));
+  const collections=[...new Set(props.copies.map(c=>c.collection||'').filter(Boolean))].sort();
+  const visible=props.copies.filter(c=>(!collection||c.collection===collection)&&(c.name+' '+(c.collection||'')).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  const selected=notOnPod.filter(c=>chosen.includes(c.id));
+  async function collectionChange(copy:ReferenceCopy,value:string){if(blocked||running.current)return;running.current=true;setBusy(true);props.onBusy(true);try{await setReferenceCollection(copy.id,value);}catch(e){setError(storageMessage(e));}finally{running.current=false;setBusy(false);props.onBusy(false);}}
   function nameFor(copy: ReferenceCopy) { return names[copy.id] ?? current.find(character => copy.characterIds.includes(character.id))?.name ?? copy.name; }
   async function operate(action: 'cache' | 'restore', copies: ReferenceCopy[] = []) {
     if (blocked || running.current || !props.connected || !props.base) return;
@@ -59,18 +64,22 @@ export default function DeviceReferenceCopies(props: Props) {
   return <details className="device-reference-copies" open={props.copies.length > 0 || undefined}>
     <summary><HardDrive size={16}/>On this device · {props.copies.length} references</summary>
     <p className="bulk-note">New photos and voices are saved here before upload. These copies work with the pod off. After moving pods, connect the new pod and upload them here to reuse their names.</p>
+    <div className="reference-search"><input aria-label="Search device references" placeholder="Search references…" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Filter reference collection" value={collection} onChange={e=>setCollection(e.target.value)}><option value="">All collections</option>{collections.map(c=><option key={c} value={c}>{c}</option>)}</select></div>
     <div className="character-form-actions">
       {missing.length > 0 && <button className="button secondary" disabled={blocked || !props.connected} onClick={() => void operate('cache')}><Download size={14}/>Save current references to device · {missing.length}</button>}
+      {selected.length>0&&<button className="button secondary" disabled={blocked||!props.connected} onClick={()=>void operate('restore',selected)}>Upload selected · {selected.length}</button>}
       {notOnPod.length > 0 && <button className="button secondary" disabled={blocked || !props.connected} onClick={() => void operate('restore', notOnPod)}><Upload size={14}/>Upload all to this pod · {notOnPod.length}</button>}
     </div>
     {!props.copies.length && <p className="bulk-note">No device copies yet. Save a new reference, or copy existing files while their original pod is available.</p>}
-    <div className="device-reference-list">{props.copies.map(copy => <article className="device-reference-card" key={copy.id}>
+    <div className="device-reference-list">{visible.map(copy => <article className="device-reference-card" key={copy.id}>
       <ReferenceMedia copy={copy}/>
-      <strong>{copy.name}</strong><small>{copy.image ? 'Photo on device' : 'No photo'} · {copy.audio ? 'Voice on device' : 'No voice'}</small>
+      <label className="reference-copy-choice"><input type="checkbox" checked={chosen.includes(copy.id)} disabled={blocked} onChange={e=>setChosen(old=>e.target.checked?[...old,copy.id]:old.filter(id=>id!==copy.id))}/><strong>{copy.name}</strong></label><small>{copy.image ? 'Photo on device' : 'No photo'} · {copy.audio ? 'Voice on device' : 'No voice'}</small>
+      <details><summary>Upload & manage</summary><div><label>Collection<input key={copy.collection||''} defaultValue={copy.collection||''} maxLength={60} placeholder="e.g. Film cast" disabled={blocked} onBlur={e=>{if(e.target.value.trim()!==(copy.collection||''))void collectionChange(copy,e.target.value);}}/></label>
       <label>Name on this pod<input value={nameFor(copy)} maxLength={60} disabled={blocked} onChange={e => setNames(old => ({...old, [copy.id]: e.target.value}))}/></label>
       <button className="button secondary" disabled={blocked || !props.connected} onClick={() => void operate('restore', [copy])}><Upload size={14}/>{current.some(c => copy.characterIds.includes(c.id)) ? 'Re-upload to this pod' : 'Upload to this pod'}</button>
-      <button className="text-button" disabled={blocked} onClick={() => void remove(copy)}><Trash2 size={13}/>Remove device copy</button>
+      <button className="text-button" disabled={blocked} onClick={() => void remove(copy)}><Trash2 size={13}/>Remove device copy</button></div></details>
     </article>)}</div>
+    {!!props.copies.length&&!visible.length&&<p className="bulk-note">No matching references.</p>}
     {note && <p className="bulk-note" role="status">{note}</p>}{(error || props.storageError) && <p className="error" role="alert">{error || props.storageError}</p>}
     <p className="bulk-note">Only on this device and app address; pairing shares reference records, not these files. Clearing website data or erasing this device’s app data removes its copies. Keep original files in Photos/Files too. Removing a character from a pod’s list keeps its device copy.</p>
   </details>;

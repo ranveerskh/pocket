@@ -19,14 +19,15 @@
     "test:queue-pause": "node --experimental-strip-types scripts/check-queue-pause.mjs",
     "test:timing": "node --experimental-strip-types scripts/check-queue-remaining.mjs && node --experimental-strip-types scripts/check-timing-retention.mjs && node --experimental-strip-types scripts/check-background-timing.mjs && node --experimental-strip-types scripts/check-timing-display.mjs",
     "test:pod-control": "node scripts/check-pod-control.mjs",
-    "test:references": "npm run test:reference-copies && node --experimental-strip-types scripts/check-reference-import.mjs && node scripts/check-workflows.mjs",
+    "test:references": "npm run test:reference-copies && node --experimental-strip-types scripts/check-reference-archive.mjs && node --experimental-strip-types scripts/check-reference-import.mjs && node scripts/check-workflows.mjs",
     "test:compose": "node --experimental-strip-types scripts/check-compose-controls.mjs",
     "check:cloudflare": "tsc --noEmit -p tsconfig.cloudflare.json",
     "build:cloudflare": "npm run build && npm run check:cloudflare && wrangler deploy --dry-run --outdir .cloudflare-build",
     "dev:cloudflare": "wrangler dev",
     "deploy:cloudflare": "npm run build && npm run check:cloudflare && wrangler deploy",
     "test:cloudflare": "npm run build:cloudflare && node scripts/check-cloudflare.mjs",
-    "test:reference-copies": "node --experimental-strip-types scripts/check-reference-copies.mjs"
+    "test:reference-copies": "node --experimental-strip-types scripts/check-reference-copies.mjs",
+    "test:mobile": "node --experimental-strip-types scripts/check-mobile-studio.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "11.1.8",

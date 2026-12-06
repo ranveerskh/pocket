@@ -1,0 +1,11 @@
+import {useRef,useState} from 'react';
+import {exportReferences,readReferenceArchive} from './reference-archive';
+import {importReferenceCopies,type ReferenceCopy} from './reference-copies';
+import {storageMessage} from './media-db';
+import SaveFileDialog from './SaveFileDialog';
+export default function ReferenceBackup({copies,disabled,onBusy}:{copies:ReferenceCopy[];disabled:boolean;onBusy:(busy:boolean)=>void}) {
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[note,setNote]=useState(''),[file,setFile]=useState<File|null>(null),[show,setShow]=useState(false);
+  const input=useRef<HTMLInputElement>(null),running=useRef(false);
+  async function run(action:()=>Promise<void>) { if(disabled||running.current)return;running.current=true;setBusy(true);onBusy(true);setError('');setNote('');try{await action();}catch(e){setError(storageMessage(e));}finally{running.current=false;setBusy(false);onBusy(false);} }
+  return <div className="reference-backup-actions"><div className="character-form-actions"><button className="button secondary" disabled={disabled||busy||!copies.length} onClick={()=>void run(async()=>{setShow(true);setFile(null);setFile(await exportReferences(copies));})}>Export references ZIP</button><button className="button secondary" disabled={disabled||busy} onClick={()=>input.current?.click()}>Import references ZIP</button></div><input ref={input} hidden type="file" accept=".zip,application/zip" onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void run(async()=>{const rows=await readReferenceArchive(f);await importReferenceCopies(rows);setNote(rows.length+' references imported to this device. Existing copies were kept. Connect a pod to upload them.');});}}/><p className="bulk-note">ZIP keeps photos, voices, names and collections in Files. Import adds device copies; it does not upload or start a pod.</p>{note&&<p role="status">{note}</p>}{error&&!show&&<p className="error" role="alert">{error}</p>}{show&&<SaveFileDialog file={file} loading={busy} error={error} title="Save references backup" description="Save this references ZIP to Files. Import it in References to restore photos, voices, names and collections." onClose={()=>{if(!busy){setShow(false);setFile(null);}}}/>}</div>;
+}
