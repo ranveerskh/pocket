@@ -1,5 +1,5 @@
 import {useEffect,useRef} from 'react';
-import {ChevronRight,RefreshCw,X,Power,Link2,Check,Minus} from 'lucide-react';
+import {ChevronRight,RefreshCw,X,Power,Link2,Check,Minus,Headphones,ExternalLink} from 'lucide-react';
 import type {usePodControls} from './PodControls';
 type Props={service:ReturnType<typeof usePodControls>;connected:boolean;checking:boolean;open:boolean;onOpen:(open:boolean)=>void;enabled:boolean;onToggle:()=>void;disabled:boolean;onSettings:()=>void;queueBusy:boolean};
 export function autoStopQueueBusy(changing:boolean,jobs:{base:string;state:string}[],base:string){return changing||jobs.some(job=>job.base===base&&['staging','submitting','submission_unknown','pausing','resuming'].includes(job.state));}
@@ -15,6 +15,7 @@ export default function RunPodStatus(p:Props){
  const armed=s.autoStop?.pod===s.selected&&s.autoStop&&['armed','idle','stopping'].includes(s.autoStop.state);
  return <div className="runpod-status" ref={root}><button className={'status '+(p.connected?'online':'')+(p.connected&&lowTime?' wallet-low':'')} title={p.connected&&lowTime?'Less than 5 hours of RunPod balance remaining at the current rate':undefined} aria-expanded={p.open} aria-controls="runpod-quick-panel" onClick={()=>{p.onOpen(!p.open);if(!p.open){void s.refresh();void s.refreshWallet();}}}><span className="dot"/>{p.checking?'Checking…':p.connected?(hours?'RunPod · '+hours:'RunPod connected'):'Connect RunPod'}<ChevronRight size={14}/></button>
  {p.open&&<section className="runpod-quick-panel panel" id="runpod-quick-panel" aria-label="RunPod quick controls"><div className="runpod-panel-heading"><strong>RunPod</strong><button className="icon-button" onClick={()=>p.onOpen(false)} aria-label="Close RunPod controls"><X size={18}/></button></div>
+ <a className="runpod-tool-link" href="https://script-listener-ranveer.ranveeruberacc.chatgpt.site/" target="_blank" rel="noopener noreferrer" aria-label="Open Script Listener in a new tab" onClick={()=>p.onOpen(false)}><Headphones size={19}/><span><strong>Script Listener</strong><small>Listen to a screenplay · English / Punjabi</small></span><ExternalLink size={15}/></a>
  <div className="runpod-wallet"><div><span>Balance · USD</span><strong>{s.wallet?'$'+s.wallet.balance.toFixed(2):'—'}</strong></div><div><span>Current spend</span><strong>{s.wallet?'$'+s.wallet.rate.toFixed(2)+'/hr':'—'}</strong></div></div>
  {s.wallet&&<small className="runpod-wallet-note">Account total: all pods and storage. Updated {new Date(s.wallet.updatedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.</small>}
  {s.walletError&&<small role="status">{s.walletError}</small>}
