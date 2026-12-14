@@ -34,7 +34,12 @@ async function write(run: (store: IDBObjectStore, fail: (error: unknown) => void
   });
   notify();
 }
-export const deleteReferenceCopy = (id: string) => write(store => { store.delete(id); });
+export const deleteReferenceCopies = (ids: string[]) => write(store => {
+  // Delete only the confirmed IDs, atomically. A reference saved by another
+  // tab after confirmation must not be swept up by a blanket store.clear().
+  for (const id of new Set(ids)) store.delete(id);
+});
+export const deleteReferenceCopy = (id: string) => deleteReferenceCopies([id]);
 function checkedFile(file: Blob | null | undefined) {
   if (file && (!file.size || file.size > 15 * 1024 * 1024)) throw Error('Each reference file must be non-empty and under 15 MB.');
 }

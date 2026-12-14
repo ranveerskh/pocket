@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import {IDBObjectStore} from 'fake-indexeddb';
 import assert from 'node:assert/strict';
 import {getStored, closeMediaDatabase, database} from '../src/media-db.ts';
-import {saveReferenceCopy, listReferenceCopies, getReferenceCopy, copyForCharacter, hasCompleteReferenceCopy, cacheUploadedReference, renameReferenceCopy, deleteReferenceCopy} from '../src/reference-copies.ts';
+import {saveReferenceCopy, listReferenceCopies, getReferenceCopy, copyForCharacter, hasCompleteReferenceCopy, cacheUploadedReference, renameReferenceCopy, deleteReferenceCopy, deleteReferenceCopies} from '../src/reference-copies.ts';
 import {saveReferenceUpload, restoreReferenceCopy} from '../src/reference-import.ts';
 import {currentCharacterIds, characterReferences} from '../src/reference-model.ts';
 import {eraseDeviceStorage} from '../src/device-storage-reset.ts';
@@ -129,6 +129,25 @@ try {
   assert.equal(await getReferenceCopy(original.id), undefined);
   assert.equal(await (await getStored('old-video')).blob.text(), 'video', 'Deleting reference copies keeps gallery media');
   assert.deepEqual(old, snapshot);
+  await saveReferenceCopy({id:'delete-a',name:'A',base:''},{image:photo});
+  await saveReferenceCopy({id:'delete-b',name:'B',base:''},{audio:voice});
+  await saveReferenceCopy({id:'keep-new',name:'Saved in another tab',base:''},{image:photo});
+  const beforeDeleteCalls = calls.length;
+  await deleteReferenceCopies(['delete-a','delete-b','delete-a']);
+  assert.equal(await getReferenceCopy('delete-a'),undefined);
+  assert.equal(await getReferenceCopy('delete-b'),undefined);
+  assert.ok(await getReferenceCopy('keep-new'),'Bulk deletion only removes the confirmed IDs');
+  assert.equal(await (await getStored('old-video')).blob.text(),'video','Bulk reference deletion preserves gallery media');
+  assert.equal(calls.length,beforeDeleteCalls,'Deleting device reference copies never contacts a pod');
+  const originalDelete=IDBObjectStore.prototype.delete;
+  IDBObjectStore.prototype.delete=function(id){if(id==='keep-new')throw Error('Test deletion failure');return originalDelete.call(this,id);};
+  try {
+    await saveReferenceCopy({id:'rollback-a',name:'Rollback',base:''},{image:photo});
+    await assert.rejects(deleteReferenceCopies(['rollback-a','keep-new']),/Test deletion failure/);
+    assert.ok(await getReferenceCopy('rollback-a'),'Failed bulk deletion rolls the whole transaction back');
+    assert.ok(await getReferenceCopy('keep-new'));
+  } finally { IDBObjectStore.prototype.delete=originalDelete; }
+  console.log('Bulk device reference deletion: confirmed IDs only, atomic rollback, gallery preservation and zero pod requests passed.');
   await closeMediaDatabase();
   const storage = {length: 0, key: () => null, removeItem: () => {}};
   await eraseDeviceStorage(false, storage, name => new Promise((resolve, reject) => { const r = indexedDB.deleteDatabase(name); r.onsuccess = resolve; r.onerror = () => reject(r.error); r.onblocked = () => reject(Error('blocked')); }));

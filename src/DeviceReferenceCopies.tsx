@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {HardDrive, Upload, Trash2, Download} from 'lucide-react';
-import {cacheUploadedReference, copyForCharacter, deleteReferenceCopy, getReferenceCopy, hasCompleteReferenceCopy, setReferenceCollection, type ReferenceCopy} from './reference-copies';
+import {cacheUploadedReference, copyForCharacter, deleteReferenceCopies, getReferenceCopy, hasCompleteReferenceCopy, setReferenceCollection, type ReferenceCopy} from './reference-copies';
 import {restoreReferenceCopy} from './reference-import';
 import {storageMessage} from './media-db';
 import {localId} from './gallery-model';
@@ -54,10 +54,19 @@ export default function DeviceReferenceCopies(props: Props) {
       }
     } finally { running.current = false; if (alive.current) setBusy(false); props.onBusy(false); }
   }
-  async function remove(copy: ReferenceCopy) {
-    if (blocked || running.current || !confirm('Remove “' + copy.name + '” from this device? Uploaded references, other devices and pod files are kept.')) return;
-    running.current = true; setBusy(true); props.onBusy(true); setError('');
-    try { await deleteReferenceCopy(copy.id); setNote('Device copy removed. Pod references were kept.'); }
+  async function remove(copies: ReferenceCopy[], all = false) {
+    if (blocked || running.current || !copies.length) return;
+    const ids = copies.map(copy => copy.id);
+    if (!confirm((all ? 'Delete all ' + ids.length + ' device references?' : 'Delete “' + copies[0].name + '” from this device?') + '\n\nTheir saved photos and voices will be removed from this device. This cannot be undone. Uploaded references, other devices and pod files are kept.')) return;
+    running.current = true; setBusy(true); props.onBusy(true); setError(''); setNote('');
+    try {
+      await deleteReferenceCopies(ids);
+      if (alive.current) {
+        setChosen(old => old.filter(id => !ids.includes(id)));
+        setNames(old => Object.fromEntries(Object.entries(old).filter(([id]) => !ids.includes(id))));
+        setNote(ids.length + (ids.length === 1 ? ' device reference deleted.' : ' device references deleted.') + ' Pod references were kept.');
+      }
+    }
     catch (e) { setError(storageMessage(e)); }
     finally { running.current = false; if (alive.current) setBusy(false); props.onBusy(false); }
   }
@@ -69,6 +78,7 @@ export default function DeviceReferenceCopies(props: Props) {
       {missing.length > 0 && <button className="button secondary" disabled={blocked || !props.connected} onClick={() => void operate('cache')}><Download size={14}/>Save current references to device · {missing.length}</button>}
       {selected.length>0&&<button className="button secondary" disabled={blocked||!props.connected} onClick={()=>void operate('restore',selected)}>Upload selected · {selected.length}</button>}
       {notOnPod.length > 0 && <button className="button secondary" disabled={blocked || !props.connected} onClick={() => void operate('restore', notOnPod)}><Upload size={14}/>Upload all to this pod · {notOnPod.length}</button>}
+      {props.copies.length > 0 && <button className="button danger" disabled={blocked} onClick={() => void remove(props.copies, true)}><Trash2 size={14}/>Delete all device references · {props.copies.length}</button>}
     </div>
     {!props.copies.length && <p className="bulk-note">No device copies yet. Save a new reference, or copy existing files while their original pod is available.</p>}
     <div className="device-reference-list">{visible.map(copy => <article className="device-reference-card" key={copy.id}>
@@ -77,7 +87,8 @@ export default function DeviceReferenceCopies(props: Props) {
       <details><summary>Upload & manage</summary><div><label>Collection<input key={copy.collection||''} defaultValue={copy.collection||''} maxLength={60} placeholder="e.g. Film cast" disabled={blocked} onBlur={e=>{if(e.target.value.trim()!==(copy.collection||''))void collectionChange(copy,e.target.value);}}/></label>
       <label>Name on this pod<input value={nameFor(copy)} maxLength={60} disabled={blocked} onChange={e => setNames(old => ({...old, [copy.id]: e.target.value}))}/></label>
       <button className="button secondary" disabled={blocked || !props.connected} onClick={() => void operate('restore', [copy])}><Upload size={14}/>{current.some(c => copy.characterIds.includes(c.id)) ? 'Re-upload to this pod' : 'Upload to this pod'}</button>
-      <button className="text-button" disabled={blocked} onClick={() => void remove(copy)}><Trash2 size={13}/>Remove device copy</button></div></details>
+      </div></details>
+      <button className="text-button reference-copy-delete" disabled={blocked} aria-label={'Delete device reference ' + copy.name} onClick={() => void remove([copy])}><Trash2 size={14}/>Delete</button>
     </article>)}</div>
     {!!props.copies.length&&!visible.length&&<p className="bulk-note">No matching references.</p>}
     {note && <p className="bulk-note" role="status">{note}</p>}{(error || props.storageError) && <p className="error" role="alert">{error || props.storageError}</p>}
