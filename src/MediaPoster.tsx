@@ -46,6 +46,7 @@ export default function MediaPoster({job}: {job: Job}) {
   const anchor = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   const [poster, setPoster] = useState('');
+  const [loading,setLoading]=useState(false);
   const [fallback,setFallback]=useState('');
   const [failedSource,setFailedSource]=useState('');
   const file = job.files?.[0];
@@ -68,6 +69,7 @@ export default function MediaPoster({job}: {job: Job}) {
     const remote=job.base&&!file.podDeleted?remoteMediaURL(job.base,file):'';
     if(!saved){setFallback(remote);return;}
     setFallback('');
+    setLoading(true);
     let gone = false;
     let url = '';
     posterQueue = posterQueue.then(async () => {
@@ -83,16 +85,17 @@ export default function MediaPoster({job}: {job: Job}) {
         try{const thumbnail = await videoPoster(blob);if(!gone){url=URL.createObjectURL(thumbnail);setPoster(url);void media.savePoster(job,file,thumbnail).catch(()=>{});}}
         catch{if(!gone){url=URL.createObjectURL(blob);setFallback(url);}}
       }
-    }).catch(()=>{if(!gone)setFallback(remote);});
+    }).catch(()=>{if(!gone)setFallback(remote);}).finally(()=>{if(!gone)setLoading(false);});
     return () => {
       gone = true;
       if (url) URL.revokeObjectURL(url);
       setPoster('');
       setFallback('');
+      setLoading(false);
     };
   }, [visible, key, saved, job.hidden,job.base,file?.podDeleted,image,media.changes[job.id]]);
 
-  return <span ref={anchor} className="media-poster" aria-hidden="true">
+  return <span ref={anchor} className="media-poster" data-loading={loading} aria-hidden="true">
     {poster&&failedSource!==poster?<img src={poster} alt="" onError={()=>setFailedSource(poster)}/>:visible&&fallback&&failedSource!==fallback?(image?<img src={fallback} alt="" loading="lazy" onError={()=>setFailedSource(fallback)}/>:<video src={fallback+'#t=0.1'} muted playsInline preload="metadata" onError={()=>setFailedSource(fallback)}/>):image?<ImageIcon size={24}/>:<Film size={24}/>}
   </span>;
 }

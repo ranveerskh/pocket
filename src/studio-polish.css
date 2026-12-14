@@ -1,0 +1,131 @@
+/* Pocket Studio: restrained surfaces and a consistent control hierarchy.
+   Layout, project column preferences and mobile toolbar positions stay intact. */
+:root[data-local-theme="liquid-glass"]:has(.studio-runpod-shell) {
+  --bg:#0c111d;
+  --panel:#161f30f5;
+  --surface:#1d293d;
+  --selected:#302b4c;
+  --line:#334056;
+  --border:var(--line);
+  --text:#edf1fa;
+  --muted:#a9b6cb;
+  --accent:#c4b5fd;
+  --on-accent:#201638;
+  --preview:#090e18;
+  --glass-shadow:inset 0 1px 0 #ffffff08,0 3px 12px #00000014;
+}
+:root[data-local-theme="liquid-glass"]:has(.studio-runpod-shell) body {
+  background:radial-gradient(ellipse at 0% 0%,#242542 0,transparent 48%),#0c111d;
+}
+.studio-runpod-shell {
+  font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  letter-spacing:-.01em;
+}
+.studio-runpod-shell :is(button,input,textarea,select) {font-family:inherit}
+.studio-runpod-shell h1 {font-size:clamp(25px,3vw,32px);font-weight:650;letter-spacing:-.035em;line-height:1.2}
+.studio-runpod-shell h2 {font-weight:600;letter-spacing:-.015em}
+.studio-runpod-shell .brand {font-weight:650;letter-spacing:-.04em}
+.studio-runpod-shell .brand-icon {transform:none;border-radius:9px;box-shadow:none}
+.studio-runpod-shell .brand-icon svg {transform:none}
+.studio-runpod-shell .brand small {font-size:9px;letter-spacing:.1em;font-weight:500;color:var(--muted)}
+.studio-runpod-shell>.topbar {border-bottom:1px solid var(--line)}
+.studio-runpod-shell>.navigation {gap:4px;padding-block:8px;margin-top:0;border-radius:0 0 12px 12px}
+.studio-runpod-shell>.navigation button {font-weight:550;letter-spacing:0;border:1px solid transparent;border-radius:9px;transition:background .16s,color .16s,border-color .16s}
+.studio-runpod-shell :is(.button,.status,.generate,.compact-action-menu>summary,.workspace-settings>summary,.workspace-view-menu>summary,.gallery-view-options>summary) {
+  border-radius:10px;font-weight:550;letter-spacing:0;
+}
+.studio-runpod-shell :is(.button,.status) {min-height:42px;font-size:13px;gap:7px}
+.studio-runpod-shell :is(.button.secondary,.status) {background:var(--panel);border:1px solid var(--line);box-shadow:none;color:var(--text)}
+.studio-runpod-shell .text-button {font-weight:500;letter-spacing:0}
+.studio-runpod-shell :is(input,textarea,select) {border-radius:9px;line-height:1.5;transition:border-color .15s,box-shadow .15s}
+.studio-runpod-shell :is(input,textarea,select):focus {border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
+.studio-runpod-shell textarea {line-height:1.7;scroll-margin-block:64px}
+.studio-runpod-shell .field-label {font-size:14px;font-weight:550;line-height:1.5;color:var(--text)}
+.studio-runpod-shell .field-label span {font-size:11px;color:var(--muted);font-weight:400}
+.studio-runpod-shell :is(.page-intro,.quick-create-intro) {font-size:13px;line-height:1.65;max-width:720px}
+.studio-runpod-shell :is(.panel,.project-card,.character-card,.device-reference-card) {border-radius:14px}
+.studio-runpod-shell .compact-projects .intro {margin-block:22px 18px}
+.studio-runpod-shell .compact-projects .folder-bar {gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:18px}
+.studio-runpod-shell .compact-projects .folder-bar button {border-color:transparent;background:transparent;border-radius:8px;color:var(--muted);min-height:38px;font-weight:500}
+.studio-runpod-shell .compact-projects .folder-bar button.selected {border-color:var(--line);background:var(--surface);color:var(--text)}
+.studio-runpod-shell .compact-projects .projects-grid {gap:14px}
+.studio-runpod-shell .compact-projects .project-card {overflow:hidden;padding-bottom:12px;text-align:left;transition:border-color .16s,background .16s}
+.studio-runpod-shell .compact-projects .project-cover {height:auto;aspect-ratio:16/9;background:var(--preview);border-bottom:1px solid var(--line);color:var(--muted)}
+.studio-runpod-shell .compact-projects .project-card-title {padding:12px 12px 2px;gap:8px}
+.studio-runpod-shell .compact-projects .project-card-title strong {font-size:14px;font-weight:600}
+.studio-runpod-shell .compact-projects .project-card-title svg {color:var(--muted)}
+.studio-runpod-shell .compact-projects .project-card p {padding-inline:12px;font-size:11px;color:var(--muted)}
+.studio-runpod-shell .project-workspace-header {padding-bottom:12px;border-bottom:1px solid var(--line)}
+.studio-runpod-shell .workspace-project-select select {font-weight:600}
+.studio-runpod-shell .workspace-finish {font-size:11px;line-height:1.5}
+.studio-runpod-shell .workspace-shot {overflow:hidden;box-shadow:none;border:1px solid var(--line)}
+.studio-runpod-shell .workspace-shot.is-playing {border-color:var(--accent)}
+.studio-runpod-shell .shot-preview-button {background:var(--preview)}
+.studio-runpod-shell .workspace-shot-body {gap:8px}
+.studio-runpod-shell .workspace-shot-body>strong,.studio-runpod-shell .shot-timing-trigger>strong {font-size:13px;font-weight:600;line-height:1.4}
+.studio-runpod-shell .workspace-shot-body>p {font-size:14px;line-height:1.6;color:var(--muted)}
+.studio-runpod-shell .shot-progress {font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums}
+.studio-runpod-shell .shot-actions .text-button {min-height:36px}
+.studio-runpod-shell .workspace-shot .shot-save {color:var(--accent)}
+.studio-runpod-shell .workspace-settings>summary {min-height:44px;padding:12px;font-size:12px;line-height:1.5}
+.studio-runpod-shell .workspace-composer .editor {padding:16px}
+.studio-runpod-shell .workspace-composer .connect-banner {margin-bottom:12px}
+.studio-runpod-shell .connect-banner {border:1px solid var(--line);border-radius:11px;padding:13px;box-shadow:none;background:var(--panel)}
+.studio-runpod-shell .connect-banner strong {font-size:12px;font-weight:600;color:var(--text)}
+.studio-runpod-shell .connect-banner small {font-size:11px;line-height:1.5;color:var(--muted)}
+.studio-runpod-shell .reference {border-color:var(--line);background:transparent;border-radius:10px;padding:14px}
+.studio-runpod-shell .reference small {font-size:11px;color:var(--muted);line-height:1.5}
+.studio-runpod-shell .ideas {gap:6px;margin-block:12px 18px}
+.studio-runpod-shell .ideas button {font-size:11px;min-height:34px;border-color:var(--line);background:transparent;color:var(--muted);border-radius:7px}
+.studio-runpod-shell .queue-quality {padding:12px;border-radius:11px;background:transparent}
+.studio-runpod-shell .queue-quality-heading strong {font-weight:550}
+.studio-runpod-shell .queue-quality-switch {gap:4px;background:var(--bg);padding:4px;border:1px solid var(--line);border-radius:9px}
+.studio-runpod-shell .queue-quality-switch button {border-color:transparent;background:transparent;border-radius:6px;min-height:36px;font-size:12px}
+.studio-runpod-shell .queue-quality-switch button[aria-pressed=true] {border-color:var(--line);background:var(--surface);color:var(--accent);box-shadow:none}
+.studio-runpod-shell .prompt-footer {font-size:12px;line-height:1.5;gap:12px;min-height:18px;color:var(--muted)}
+.studio-runpod-shell .draft-save-status {color:var(--muted);font-size:12px;font-weight:400;text-align:right}
+.studio-runpod-shell .draft-save-status[data-state=error] {color:#f4b2b2}
+.studio-runpod-shell .generate {min-height:46px;font-size:14px;font-weight:650;border-radius:10px}
+.studio-runpod-shell .cost-note {font-size:11px;line-height:1.6;color:var(--muted)}
+.studio-runpod-shell .footer {border-color:var(--line);opacity:.75}
+.studio-runpod-shell .compact-action-menu-body {background:var(--panel);border-radius:12px;padding:6px;box-shadow:0 12px 36px #0005}
+:root[data-local-theme="liquid-glass"] .studio-runpod-shell :is(.primary,.generate) {background:#c4b5fd;border-color:#c4b5fd;color:#201638;box-shadow:inset 0 1px 0 #ffffff30}
+:root[data-local-theme="liquid-glass"] .studio-runpod-shell .navigation .selected {background:#c4b5fd14;border-color:#c4b5fd30;color:#ddd4ff;box-shadow:none}
+:root[data-local-theme="liquid-glass"] .studio-runpod-shell .brand-icon {background:#c4b5fd;color:#201638;box-shadow:none}
+:root[data-local-theme="liquid-glass"] .studio-runpod-shell :is(input,textarea,select) {background:#0f1726;border-color:var(--line)}
+:root[data-local-theme="liquid-glass"] .studio-runpod-shell :is(input,textarea,select):focus {border-color:var(--accent)}
+:root[data-local-theme="liquid-glass"] .studio-runpod-shell>.navigation {background:#141d2deb;border-color:var(--line);box-shadow:none;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+@media(hover:hover) {
+  .studio-runpod-shell :is(.project-card,.button.secondary,.status,.workspace-settings>summary,.workspace-view-menu>summary,.compact-action-menu>summary):hover {border-color:var(--accent)}
+  .studio-runpod-shell .navigation button:not(.selected):hover {background:var(--surface);color:var(--text)}
+}
+@media(max-width:760px) {
+  .studio-runpod-shell>.navigation {border-radius:0;margin:0;gap:0;padding-top:5px}
+  .studio-runpod-shell :is(.settings-page,.references-page,.standalone-create-page) h1 {font-size:25px}
+  .studio-runpod-shell .compact-projects .intro {margin-block:18px 14px;gap:10px}
+  .studio-runpod-shell .compact-projects .projects-grid {gap:10px}
+  .studio-runpod-shell .compact-projects .project-card-title {padding:10px 10px 2px}
+  .studio-runpod-shell .compact-projects .project-card p {padding-inline:10px}
+  .studio-runpod-shell .compact-projects .project-card-title strong {font-size:13px}
+  .studio-runpod-shell :is(input,select,textarea) {font-size:16px}
+  .studio-runpod-shell .workspace-composer .editor {padding:12px}
+  .studio-runpod-shell .workspace-shot-body {gap:6px}
+  .studio-runpod-shell .workspace-settings>summary {padding:11px 12px}
+  .studio-runpod-shell .prompt-entry-heading .text-button {min-height:44px}
+  .studio-runpod-shell .reference {min-height:62px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .studio-runpod-shell *, .studio-runpod-shell *::before,.studio-runpod-shell *::after {scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+@media(prefers-reduced-transparency:reduce) {
+  :root[data-local-theme="liquid-glass"] .studio-runpod-shell>.navigation {background:#141d2d;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+@media(forced-colors:active) {
+  .studio-runpod-shell :is(.button,.generate,.status,.project-card,.workspace-shot,.navigation button,.queue-quality-switch button) {background:Canvas;color:CanvasText;border-color:ButtonText;box-shadow:none}
+}
+
+/* Only pulse while a device thumbnail is actually being prepared. */
+.studio-runpod-shell .media-poster[data-loading=true] {position:relative;overflow:hidden}
+.studio-runpod-shell .media-poster[data-loading=true]::after {content:"";position:absolute;inset:0;pointer-events:none;background:var(--surface);animation:studio-poster-pulse 1.4s ease-in-out infinite}
+@keyframes studio-poster-pulse {0%,100%{opacity:.25}50%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.studio-runpod-shell .media-poster[data-loading=true]::after{animation:none;opacity:.3}}
