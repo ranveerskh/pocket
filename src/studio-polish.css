@@ -58,6 +58,10 @@
 .studio-runpod-shell .project-workspace-header {padding-bottom:12px;border-bottom:1px solid var(--line)}
 .studio-runpod-shell .workspace-project-select select {font-weight:600}
 .studio-runpod-shell .workspace-filters {background:transparent}
+.studio-runpod-shell {--composer-surface:var(--panel)}
+:root[data-local-theme="liquid-glass"] .studio-runpod-shell {--composer-surface:#161f30}
+:root .studio-runpod-shell .project-workspace .workspace-composer,
+:root .studio-runpod-shell .workspace-composer .composer-controls {background:var(--composer-surface)}
 .studio-runpod-shell .workspace-finish {font-size:11px;line-height:1.5}
 .studio-runpod-shell .workspace-shot {overflow:hidden;box-shadow:none;border:1px solid var(--line)}
 .studio-runpod-shell .workspace-shot.is-playing {border-color:var(--accent)}
