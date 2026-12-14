@@ -1,3 +1,4 @@
+import {useClock} from './useClock';
 import {Clock3,ChartNoAxesColumn} from 'lucide-react';
 import {type Job} from './vault';
 import {useTimingHistory} from './useTimingHistory';
@@ -5,7 +6,8 @@ import {timingStats,timeLabel,estimatedPercent,jobTiming} from './timing';
 export default function Timing({jobs,candidate,current,elapsed}:{jobs:Job[];candidate:Job;current?:Job;elapsed:number}){
  const history=useTimingHistory(jobs);
  const active=!!current&&['queued','running','unknown'].includes(current.state),completed=current?.state==='complete',queued=current?.state==='queued',unknown=current?.state==='unknown';
- const target=current||candidate,stats=timingStats(jobs,target,history),clock=current?jobTiming(current):null;
+ const now=useClock(active);
+ const target=current||candidate,stats=timingStats(jobs,target,history),clock=current?jobTiming(current,now):null;
  const spent=clock?.generation,percent=completed?100:stats&&spent!=null&&!queued&&!unknown?estimatedPercent(spent,stats.average):0;
  const showEstimate=active&&!queued&&!unknown&&spent==null&&!!stats;
  const indeterminate=active&&!queued&&!unknown&&(spent==null||!stats);

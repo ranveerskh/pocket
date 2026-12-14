@@ -7,14 +7,14 @@ import type {Job} from './vault';
 let posterQueue: Promise<void> = Promise.resolve();
 
 function videoPoster(blob: Blob) {
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<Blob>((resolve, reject) => {
     const video = document.createElement('video');
     const url = URL.createObjectURL(blob);
     video.muted = true;
     video.playsInline = true;
     video.preload = 'auto';
     const timer = setTimeout(() => finish(), 6000);
-    function finish(poster?: string) {
+    function finish(poster?: Blob) {
       clearTimeout(timer);
       video.onloadeddata = null;
       video.onerror = null;
@@ -32,7 +32,7 @@ function videoPoster(blob: Blob) {
         canvas.width = Math.min(video.videoWidth, 320);
         canvas.height = Math.max(1, Math.round(video.videoHeight * canvas.width / video.videoWidth));
         canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
-        finish(canvas.toDataURL('image/jpeg', 0.7));
+        canvas.toBlob(blob=>finish(blob||undefined),'image/jpeg',0.7);
       } catch {
         finish();
       }
@@ -72,6 +72,7 @@ export default function MediaPoster({job}: {job: Job}) {
     let url = '';
     posterQueue = posterQueue.then(async () => {
       if (gone) return;
+      if(!image){const cached=await media.readPoster(job,file).catch(()=>null);if(gone)return;if(cached){url=URL.createObjectURL(cached);setPoster(url);return;}}
       const blob = await media.read(job, file);
       if(gone)return;
       if(!blob){setFallback(remote);return;}
@@ -79,7 +80,7 @@ export default function MediaPoster({job}: {job: Job}) {
         url = URL.createObjectURL(blob);
         setPoster(url);
       } else {
-        try{const thumbnail = await videoPoster(blob);if(!gone)setPoster(thumbnail);}
+        try{const thumbnail = await videoPoster(blob);if(!gone){url=URL.createObjectURL(thumbnail);setPoster(url);void media.savePoster(job,file,thumbnail).catch(()=>{});}}
         catch{if(!gone){url=URL.createObjectURL(blob);setFallback(url);}}
       }
     }).catch(()=>{if(!gone)setFallback(remote);});

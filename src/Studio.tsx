@@ -1,3 +1,4 @@
+import {readProjectDraft,saveProjectDraft,freshProjectDraft,type ProjectDraft} from './project-drafts';
 import ProjectPicker from './ProjectPicker';
 import QueueStrip from './QueueStrip';
 import ReferenceSelector from './ReferenceSelector';
@@ -57,6 +58,7 @@ export default function Studio(){
  const keyboardOpen=usePhoneKeyboard();
  const [navigationKey,setNavigationKey]=useState(0);
  const [referencesVisited,setReferencesVisited]=useState(false);
+ const blockedDrafts=useRef(new Set<string>());
  const [projectOrder,setProjectOrder]=useState<ProjectOrder>(()=>{try{const value=localStorage.getItem('pocket-project-order');return value&&['recent','oldest','az','za'].includes(value)?value as ProjectOrder:'recent';}catch{return 'recent';}});
  function changeProjectOrder(order:ProjectOrder){setProjectOrder(order);try{localStorage.setItem('pocket-project-order',order);}catch{setMessage('This browser could not remember the project order.');}}
  const [recent,setRecent]=useState(()=>{try{return readRecentProjects(localStorage.getItem('pocket-recent-projects'));}catch{return {};}});
@@ -105,12 +107,12 @@ export default function Studio(){
  const [podPanel,setPodPanel]=useState(false),[connectionEnabled,setConnectionEnabled]=useState(()=>localStorage.getItem('pocket-connection-enabled')!=='off');
  const podPower=usePodControls({base,connected,onTarget:address=>{connectionAttempt.current++;setBase(address);setDraftBase(address);setConnected(false);setChecking(false);},enabled:connectionEnabled,visible:tab==='settings'||podPanel,onReady:address=>{void connectModel(address,mode);},onStopped:address=>{if(base===address){connectionAttempt.current++;setConnected(false);setChecking(false);}}});
  const deviceSync=useDeviceSync(vault,{base,onVisibility:localMedia.setHidden,onConnection:address=>{setBase(address);setDraftBase(address);if(connectionEnabled)void connectModel(address,mode);}});
- const [current,setCurrent]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [jobMessage,setJobMessage]=useState('');const [ready,setReady]=useState(false);const [advanced,setAdvanced]=useState(false);const [elapsed,setElapsed]=useState(0);const fileInput=useRef<HTMLInputElement>(null);
+ const [current,setCurrent]=useState<string|null>(null);const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [jobMessage,setJobMessage]=useState('');const [ready,setReady]=useState(false);const [advanced,setAdvanced]=useState(false);const fileInput=useRef<HTMLInputElement>(null);
  const job=jobs.find(j=>j.id===current&&!j.hidden); const active=job&&['queued','running','unknown'].includes(job.state);const dims=size(quality,aspect);
- useEffect(()=>{try{const p=JSON.parse(localStorage.getItem('pocket-settings')||'{}');if(['video','r2v','image','qwen'].includes(p.mode))setMode(p.mode);if(isLocal&&typeof p.qwenTurbo==='boolean')setQwenTurbo(p.qwenTurbo);if(typeof p.negativePrompt==='string')setNegativePrompt(p.negativePrompt);if(typeof p.guidance==='number'&&p.guidance>=1&&p.guidance<=10)setGuidance(p.guidance);if(p.base){setBase(p.base);setDraftBase(p.base);}if(typeof p.saveFolder==='string')setSaveFolder(p.saveFolder);if(['library','references','create','bulk','standalone','settings'].includes(p.activeTab))setTab(p.activeTab);else if(p.workspace===true)setTab(composerMode.bulk?'bulk':'create');if(p.prompt)setPrompt(p.prompt);if(p.duration)setDuration(p.duration);if(p.aspect)setAspect(p.aspect);if(p.quality)setQuality(p.quality);const tp=JSON.parse(localStorage.getItem('pocket-templates')||'[]');if(Array.isArray(tp))setEnabledTemplates(tp);}catch{}setReady(true);},[]);
+ useEffect(()=>{try{const p=JSON.parse(localStorage.getItem('pocket-settings')||'{}');if(['video','r2v','image','qwen'].includes(p.mode))setMode(p.mode);if(isLocal&&typeof p.qwenTurbo==='boolean')setQwenTurbo(p.qwenTurbo);if(typeof p.negativePrompt==='string')setNegativePrompt(p.negativePrompt);if(typeof p.guidance==='number'&&p.guidance>=1&&p.guidance<=10)setGuidance(p.guidance);if(p.base){setBase(p.base);setDraftBase(p.base);}if(typeof p.saveFolder==='string')setSaveFolder(p.saveFolder);if(['library','references','create','bulk','standalone','settings'].includes(p.activeTab))setTab(p.activeTab);else if(p.workspace===true)setTab(composerMode.bulk?'bulk':'create');if(p.prompt)setPrompt(p.prompt);if(p.duration)setDuration(p.duration);if(p.aspect)setAspect(p.aspect);if(p.quality)setQuality(p.quality);const tp=JSON.parse(localStorage.getItem('pocket-templates')||'[]');if(Array.isArray(tp))setEnabledTemplates(tp);}catch{}try{const settings=JSON.parse(localStorage.getItem('pocket-settings')||'{}');const saved=readProjectDraft(localStorage,typeof settings.saveFolder==='string'?settings.saveFolder:'');if(saved)applyDraft(saved,false);}catch(error){try{const settings=JSON.parse(localStorage.getItem('pocket-settings')||'{}');blockedDrafts.current.add(settings.saveFolder||'');}catch{blockedDrafts.current.add('');}setMessage((error as Error).message);}setReady(true);},[]);
  useEffect(()=>{if(ready){localStorage.setItem('pocket-settings',JSON.stringify({base,prompt,negativePrompt,guidance,qwenTurbo,duration,aspect,quality,mode,saveFolder,activeTab:tab,workspace:tab==='create'||tab==='bulk'}));localStorage.setItem('pocket-templates',JSON.stringify(enabledTemplates));}},[ready,base,prompt,negativePrompt,guidance,qwenTurbo,duration,aspect,quality,mode,enabledTemplates,saveFolder,tab]);
  useEffect(()=>{try{localStorage.setItem('pocket-compose-draft',JSON.stringify({text:bulkDraft,format:bulkFormat}));}catch{setMessage('This browser could not save the bulk draft. Copy important prompts before closing.');}},[bulkDraft,bulkFormat]);
- useEffect(()=>{if(vault.loaded&&saveFolder&&!vault.folders.some(folder=>folder.id===saveFolder))setSaveFolder('');},[vault.loaded,vault.folders,saveFolder]);
+ useEffect(()=>{if(ready&&vault.loaded&&saveFolder&&!vault.folders.some(folder=>folder.id===saveFolder))chooseProject('');},[ready,vault.loaded,vault.folders,saveFolder]);
  useEffect(()=>{if(vault.legacyLocked){setCurrent(null);setPrompt('');setFile(null);return;}if(vault.loaded){const currentJob=jobs.find(j=>j.id===current);if(!currentJob||!['queued','running','unknown'].includes(currentJob.state)){const candidates=jobs.filter(j=>['queued','running','unknown'].includes(j.state)).sort((a,b)=>a.created-b.created);const pending=candidates.find(j=>j.state==='running')||candidates[0];if(pending)setCurrent(pending.id);}}},[vault.legacyLocked,vault.loaded,jobs.length,jobs.map(j=>j.state).join('|')]);
  useEffect(()=>{if(!file){setPreview('');return;}const u=URL.createObjectURL(file);setPreview(u);return()=>URL.revokeObjectURL(u);},[file]);
  const activeCharacterIds=currentCharacterIds(vault.characters,vault.characterIds,base);
@@ -163,7 +165,6 @@ export default function Studio(){
  },[pendingKey,vault.legacyLocked,current]);
  useEffect(()=>{function leave(){if(document.hidden){setPrivateOpen(false);setPrivatePrompt(false);setTab(t=>t==='private'?'library':t);}}document.addEventListener('visibilitychange',leave);return()=>document.removeEventListener('visibilitychange',leave);},[]);
 
- useEffect(()=>{if(!active||!job)return;const update=()=>setElapsed(Math.floor((Date.now()-(job.state==='running'&&job.startedAt?job.startedAt:job.created))/1000));update();const t=setInterval(update,1000);return()=>clearInterval(t);},[active,job?.id,job?.state,job?.created,job?.startedAt]);
  const connectionAttempt=useRef(0);
  async function connectModel(url:string,selectedMode:string,selectedTurbo=qwenTurbo){setConnectionEnabled(true);localStorage.setItem('pocket-connection-enabled','on');const attempt=++connectionAttempt.current;setChecking(true);setMessage('');setConnected(false);try{const origin=new URL(url.trim()).origin;const d=await api(origin,'connect',{mode:selectedMode,qwenTurbo:isLocal&&selectedMode==='qwen'&&selectedTurbo});if(attempt!==connectionAttempt.current)return;setBase(origin);setDraftBase(origin);setConnected(true);if(!isLocal)sharePreference('connection',origin);setDevice(d.device);setTurboReady(d.turboReady);if(!d.turboReady)setTurbo(false);}catch(e){if(attempt===connectionAttempt.current)setMessage((e as Error).message);}finally{if(attempt===connectionAttempt.current)setChecking(false);}}
  const localReconnectStarted=useRef(false);
@@ -230,7 +231,7 @@ export default function Studio(){
   finally{setCancelling(ids=>ids.filter(id=>id!==target.id));}
  }
  function selectFile(f?:File){if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size>15*1024*1024){setMessage('Choose a JPG, PNG or WebP under 15 MB. On iPhone, export HEIC photos as JPG first.');return;}setFile(f);setMessage('');}
- function reuse(j:Job){const next=j.workflowId?.startsWith('builtin-qwen-image21')?'qwen':j.workflowId==='builtin-r2v'?'r2v':j.mode==='image'?'image':'video';const variant=j.workflowId==='builtin-qwen-image21-turbo';if(next!==mode)switchMode(next,variant);if(isLocal&&next==='qwen'){setQwenTurbo(variant);if(next===mode&&base)void connectModel(base,'qwen',variant);}setPrompt(j.basePrompt||j.prompt);setNegativePrompt(j.negativePrompt||'');setGuidance(j.guidance??(j.negativePrompt?3:1));setEnabledTemplates(j.templates||[]);setDuration(j.duration);setQuality(j.quality);setAspect(j.aspect);setSeed(String(j.seed));if(j.workflowId==='builtin-r2v')vault.setCharacterIds(j.referenceCharacterIds||[]);setTurbo(!!j.turbo);setSaveFolder(j.folder||'');setFile(null);setSingleOverride(true);setTab('create');setCurrent(j.id);}
+ function reuse(j:Job){if(!chooseProject(j.folder||''))return;const next=j.workflowId?.startsWith('builtin-qwen-image21')?'qwen':j.workflowId==='builtin-r2v'?'r2v':j.mode==='image'?'image':'video';const variant=j.workflowId==='builtin-qwen-image21-turbo';if(next!==mode)switchMode(next,variant);if(isLocal&&next==='qwen'){setQwenTurbo(variant);if(next===mode&&base)void connectModel(base,'qwen',variant);}setPrompt(j.basePrompt||j.prompt);setNegativePrompt(j.negativePrompt||'');setGuidance(j.guidance??(j.negativePrompt?3:1));setEnabledTemplates(j.templates||[]);setDuration(j.duration);setQuality(j.quality);setAspect(j.aspect);setSeed(String(j.seed));if(j.workflowId==='builtin-r2v')vault.setCharacterIds(j.referenceCharacterIds||[]);setTurbo(!!j.turbo);setSaveFolder(j.folder||'');setFile(null);setSingleOverride(true);setTab('create');setCurrent(j.id);}
  const standalone=tab==='standalone';
  const isBulk=!singleOverride&&(tab==='bulk'||(tab==='create'||standalone)&&composerMode.bulk);
  const isCreation=tab==='create'||tab==='bulk';
@@ -238,19 +239,42 @@ export default function Studio(){
   jobs.find(item=>!item.hidden&&(item.folder||'')===saveFolder);
  useLayoutEffect(()=>{const page=pageRef.current;if(page){page.scrollTop=0;page.scrollLeft=0;page.querySelectorAll<HTMLElement>('.character-list,.device-reference-list').forEach(el=>{el.scrollTop=0;});}if(isLocal)window.scrollTo({top:0,left:0,behavior:'instant'});},[tab,navigationKey]);
  useEffect(()=>{if(tab==='references')setReferencesVisited(true);},[tab]);
+ function captureDraft():ProjectDraft{return {prompt,bulkDraft,bulkFormat,mode,qwenTurbo,negativePrompt,guidance,enabledTemplates,duration,aspect,quality,turbo,seed,characterIds:vault.characterIds};}
+ function applyDraft(draft:ProjectDraft,reconnect=true){
+  const changed=draft.mode!==mode||draft.qwenTurbo!==qwenTurbo;
+  setPrompt(draft.prompt);setBulkDraft(draft.bulkDraft);setBulkFormat(draft.bulkFormat as BulkFormat);setMode(draft.mode);setQwenTurbo(draft.qwenTurbo);setNegativePrompt(draft.negativePrompt);setGuidance(draft.guidance);setEnabledTemplates(draft.enabledTemplates);setDuration(draft.duration);setAspect(draft.aspect);setQuality(draft.quality);setTurbo(draft.turbo);setSeed(draft.seed);vault.setCharacterIds(draft.characterIds);
+  if(reconnect&&changed){setConnected(false);if(base&&!active&&!busy)void connectModel(base,draft.mode,draft.qwenTurbo);}
+ }
+ const draftNow=useRef({project:saveFolder,draft:captureDraft(),ready:false});draftNow.current={project:saveFolder,draft:captureDraft(),ready:ready&&vault.loaded&&!vault.legacyLocked};
+ const draftFiles=useRef(new Map<string,File|null>());
+ useEffect(()=>{
+  if(!ready||!vault.loaded||vault.legacyLocked)return;
+  const timer=setTimeout(()=>{try{const current=draftNow.current;if(current.ready&&!blockedDrafts.current.has(current.project))saveProjectDraft(localStorage,current.project,current.draft);}catch{setMessage('This project draft could not be saved on this device. Copy important prompts before closing.');}},350);
+  return()=>clearTimeout(timer);
+ },[ready,vault.loaded,vault.legacyLocked,saveFolder,prompt,bulkDraft,bulkFormat,mode,qwenTurbo,negativePrompt,guidance,enabledTemplates,duration,aspect,quality,turbo,seed,vault.characterIds]);
+ useEffect(()=>{
+  const flush=()=>{const current=draftNow.current;if(current.ready&&!blockedDrafts.current.has(current.project))try{saveProjectDraft(localStorage,current.project,current.draft);}catch{setMessage('This project draft could not be saved on this device.');}};
+  const hide=()=>{if(document.hidden)flush();};window.addEventListener('pagehide',flush);document.addEventListener('visibilitychange',hide);
+  return()=>{window.removeEventListener('pagehide',flush);document.removeEventListener('visibilitychange',hide);};
+ },[]);
  function markProject(id:string){if(!id)return;const next={...recent,[id]:Date.now()};setRecent(next);try{localStorage.setItem('pocket-recent-projects',JSON.stringify(next));}catch{setMessage('This browser could not remember recent projects.');}}
- function chooseProject(id:string){markProject(id);setSaveFolder(id);}
+ function chooseProject(id:string){
+  if(id!==saveFolder){
+   try{if(blockedDrafts.current.has(saveFolder))throw Error('The saved draft needs recovery before switching projects. Copy this prompt first.');saveProjectDraft(localStorage,saveFolder,captureDraft());const next=readProjectDraft(localStorage,id)||freshProjectDraft(captureDraft());draftFiles.current.set(saveFolder,file);applyDraft(next);setFile(draftFiles.current.get(id)||null);setSaveFolder(id);}catch(error){setMessage((error as Error).message);return false;}
+  }
+  markProject(id);return true;
+ }
  function newProject(name:string){const folder={id:localId(),name};vault.saveProjectChanges({jobs:vault.jobs,folders:[...vault.folders,folder],characters:vault.characters,characterIds:vault.characterIds});chooseProject(folder.id);}
  function navigate(next:string){setNavigationKey(value=>value+1);setTab(next);}
 
  const lockedForSubmit=busy||refBusy||checking||bulkState.adding||bulkCancelBusy||queuePause.busy;
- function openProject(project?:string){setSingleOverride(false);chooseProject(project||'');setMessage('');setTab(composerMode.bulk?'bulk':'create');}
- function openCreate(project?:string){setSingleOverride(false);chooseProject(project||'');setMessage('');setTab('standalone');}
+ function openProject(project?:string){setSingleOverride(false);if(!chooseProject(project||''))return;setMessage('');setTab(composerMode.bulk?'bulk':'create');}
+ function openCreate(project?:string){if(project){openProject(project);return;}setSingleOverride(false);if(!chooseProject(''))return;setMessage('');setTab('standalone');}
  const nav=[
   {id:'library',label:'Projects',icon:Film},
   {id:'references',label:'References',icon:UserRound},
-  {id:'create',label:'Workspace',icon:Clapperboard},
-  {id:'standalone',label:'Create',icon:Plus},
+  {id:'create',label:'Studio',icon:Clapperboard},
+  {id:'standalone',label:'Quick create',icon:Plus},
   {id:'settings',label:'Settings',icon:Settings2},
  ];
  const qualityControl=<RenderQuality value={quality} onChange={setQuality} disabled={lockedForSubmit} dimensions={dims} aspect={aspect}/>;
@@ -270,10 +294,10 @@ export default function Studio(){
 
  <button className="advanced-toggle" onClick={()=>setAdvanced(!advanced)} aria-expanded={advanced}><Settings2 size={15}/>Advanced settings<ChevronRight size={15} className={advanced?'rotated':''}/></button>{advanced&&<div className="advanced"><label className="field-label" htmlFor="seed">Seed <span>Empty = random each time</span></label><div className="seed-row"><input id="seed" inputMode="numeric" value={seed} onChange={e=>setSeed(e.target.value.replace(/[^0-9]/g,''))} placeholder="Random"/><button className="icon-button" aria-label="Randomize seed" onClick={()=>setSeed(String(newSeed()))}><RotateCcw size={17}/></button></div>{isQwen&&!qwenTurboEnabled&&<label className="field-label qwen-guidance" htmlFor="qwen-guidance">Qwen guidance (CFG)<input id="qwen-guidance" type="number" min={1} max={10} step={0.1} value={guidance} onChange={e=>setGuidance(Number(e.target.value))}/><span>Use a value above 1 with a negative prompt.</span></label>}{!isImage&&<label className="check-row"><input type="checkbox" checked={turbo} onChange={e=>setTurbo(e.target.checked)} disabled={!turboReady}/><span><strong>Turbo · {isR2V?'4':'8'}-step LoRA</strong><small>{turboReady?'Fewer sampling steps. Results may differ.':'Connect to check if the Turbo LoRA is installed.'}</small></span><Zap size={17}/></label>}</div>}
  </details>{message&&<div className="error" role="alert"><AlertCircle size={17}/><span>{message}</span></div>}{!isBulk&&qualityControl}<button hidden={isBulk} className="generate" onClick={generate} disabled={lockedForSubmit||cancellationPending||!!active||!vault.loaded}>{busy?<LoaderCircle className="spin" size={19}/>:<Sparkles size={19}/>} {busy?(file?'Uploading & submitting…':'Submitting…'):active?'Generation in progress':isImage?'Generate image':'Generate video'}<ArrowUpRight size={19}/></button><p className="cost-note">{vault.legacyLocked?'Gallery is locked. Unlock it before creating. ' : ''}Uses your RunPod GPU. No generation starts until you tap.</p></section>
- <details className="workspace-settings"><summary>Generation timing</summary> <Timing jobs={jobs} current={job} elapsed={elapsed} candidate={{id:'timing-current',guidance:isQwen?(qwenTurboEnabled?1:guidance):undefined,mode:isImage?'image':'video',workflowId,base,prompt,created:Date.now(),state:'draft',duration,seed:0,quality,aspect,device:device||base,turbo:!isImage&&turbo,referenceUsed:isR2V?activeCharacterIds.length>0:!!file,referenceProfile:refProfile,durationMapped:true}}/></details>
+ <details className="workspace-settings"><summary>Generation timing</summary> <Timing jobs={jobs} current={job} elapsed={0} candidate={{id:'timing-current',guidance:isQwen?(qwenTurboEnabled?1:guidance):undefined,mode:isImage?'image':'video',workflowId,base,prompt,created:Date.now(),state:'draft',duration,seed:0,quality,aspect,device:device||base,turbo:!isImage&&turbo,referenceUsed:isR2V?activeCharacterIds.length>0:!!file,referenceProfile:refProfile,durationMapped:true}}/></details>
  </>;
  return <DeviceLibraryProvider value={localMedia}><div className={'shell'+(isLocal?' local-studio-shell':' studio-runpod-shell')+(isCreation?' studio-workspace-shell':'')+(keyboardOpen?' phone-keyboard-open':'')}><header className="topbar"><a href={isLocal?"/local":"/"} className="brand"><span className="brand-icon">{isLocal?<MonitorPlay size={23}/>:<Clapperboard size={23}/>}</span><span>pocket<span className="brand-light"> studio</span><small>{isLocal?'LOCAL · PC':'RunPod'}</small></span></a>{isLocal?<button disabled={galleryBusy||lockedForSubmit} className={'status '+(connected?'online':'')} onClick={()=>setTab('settings')}><span className="dot"/>{checking?'Checking…':connected?(isLocal?'PC connected':'RunPod connected'):(isLocal?'Connect PC':'Connect RunPod')}<ChevronRight size={14}/></button>:<RunPodStatus service={podPower} connected={connected} checking={checking} open={podPanel} onOpen={setPodPanel} enabled={connectionEnabled} onToggle={toggleConnection} disabled={galleryBusy||lockedForSubmit} queueBusy={autoStopQueueBusy(lockedForSubmit,jobs,base)} onSettings={()=>setTab('settings')}/>}</header>
- <nav className="navigation" aria-label="Studio">{nav.map(n=><button key={n.id} disabled={busy||refBusy||bulkState.adding||bulkCancelBusy||queuePause.busy||galleryBusy} className={(tab===n.id||n.id==='create'&&isCreation)?'selected':''} onClick={()=>{setPrivateOpen(false);if(n.id==='library')setMediaProject('');if(n.id==='create'||n.id==='standalone')setSingleOverride(false);navigate(n.id==='create'&&composerMode.bulk?'bulk':n.id);setMessage('');}}><n.icon size={18}/>{n.label}</button>)}</nav>
+ <nav className="navigation" aria-label="Studio">{nav.map(n=><button key={n.id} disabled={busy||refBusy||bulkState.adding||bulkCancelBusy||queuePause.busy||galleryBusy} className={(tab===n.id||n.id==='create'&&isCreation)?'selected':''} onClick={()=>{setPrivateOpen(false);if(n.id==='library')setMediaProject('');if(n.id==='create'||n.id==='standalone')setSingleOverride(false);if(n.id==='standalone'&&!chooseProject(''))return;navigate(n.id==='create'&&composerMode.bulk?'bulk':n.id);setMessage('');}}><n.icon size={18}/>{n.label}</button>)}</nav>
  <main ref={pageRef}><section className="references-page" hidden={tab!=='references'} aria-label="References"><h1>References</h1><p className="page-intro">Prepare your cast, backgrounds and props before writing prompts. Device copies stay available with the pod off.</p>{(tab==='references'||referencesVisited)&&<MemoReferences characters={vault.characters} selected={vault.characterIds} base={base} connected={connected} disabled={busy||checking||bulkState.adding} locked={vault.legacyLocked||!vault.loaded} onSelected={vault.setCharacterIds} onSave={saveCharacter} onRemoveAll={removeCharacters} onRemove={removeCharacter} onBusy={setRefBusy}/>}</section>{isCreation&&<ProjectWorkspace
    jobs={jobs}
    folders={vault.folders}
@@ -307,16 +331,17 @@ export default function Studio(){
    composer={composer}/> }
  {standalone&&<section className="standalone-create" aria-label="Create">
   <header className="standalone-create-header">
-   <h1>Create</h1>
+   <h1>Quick create</h1>
    <ProjectPicker folders={vault.folders} value={saveFolder} recent={recent} order={projectOrder} disabled={lockedForSubmit} label="Save to project" onChange={chooseProject} onCreate={newProject}/>
    <div className="composer-modes">
     <button aria-pressed={!composerMode.bulk} disabled={lockedForSubmit} onClick={()=>composerMode.choose(false)}>Single</button>
     <button aria-pressed={composerMode.bulk} disabled={lockedForSubmit} onClick={()=>composerMode.choose(true)}>Bulk</button>
    </div>
   </header>
+  <p className="quick-create-intro">Make a quick image or video here. Open a project in Studio to work with its scenes and queue.</p>
   <div className="standalone-create-columns">
    <div>{composer}</div>
-   <aside className="standalone-create-aside"><Timing jobs={jobs} current={recentJob} elapsed={elapsed} candidate={{id:'timing-current',guidance:isQwen?(qwenTurboEnabled?1:guidance):undefined,mode:isImage?'image':'video',workflowId,base,prompt,created:Date.now(),state:'draft',duration,seed:0,quality,aspect,device:device||base,turbo:!isImage&&turbo,referenceUsed:isR2V?activeCharacterIds.length>0:!!file,referenceProfile:refProfile,durationMapped:true}}/><section className="panel standalone-result" aria-label="Latest result">
+   <aside className="standalone-create-aside"><Timing jobs={jobs} current={recentJob} elapsed={0} candidate={{id:'timing-current',guidance:isQwen?(qwenTurboEnabled?1:guidance):undefined,mode:isImage?'image':'video',workflowId,base,prompt,created:Date.now(),state:'draft',duration,seed:0,quality,aspect,device:device||base,turbo:!isImage&&turbo,referenceUsed:isR2V?activeCharacterIds.length>0:!!file,referenceProfile:refProfile,durationMapped:true}}/><section className="panel standalone-result" aria-label="Latest result">
     <h2>Latest result</h2>
     {recentJob?.files?.length?<>
      <LocalMedia job={recentJob} preview alt={creationLabel(recentJob)}/>

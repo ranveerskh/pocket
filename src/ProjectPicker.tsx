@@ -24,7 +24,7 @@ export default function ProjectPicker(p: Props) {
   </select></label>{open && createPortal(<div className="modal-backdrop" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}><form ref={dialog} className="panel new-project-dialog" role="dialog" aria-modal="true" aria-label="New project" onSubmit={e => { e.preventDefault(); if (p.disabled) return; try { if (!name.trim()) throw Error('Enter a project name.'); p.onCreate(name.trim().slice(0, 60)); setOpen(false); } catch (e) { setError((e as Error).message); } }}>
     <header><h2>New project</h2><button type="button" className="icon-button" aria-label="Close new project" onClick={() => setOpen(false)}><X size={20}/></button></header>
     <label className="field-label" htmlFor="new-project-name">Project name</label><input id="new-project-name" maxLength={60} value={name} onChange={e => setName(e.target.value)}/>
-    <p>Your prompt and selected references will stay as they are.</p>{error && <p className="error" role="alert">{error}</p>}
+    <p>Your current draft is saved. The new project starts with a fresh prompt and references.</p>{error && <p className="error" role="alert">{error}</p>}
     <button className="button primary" disabled={p.disabled || !name.trim()}><Plus size={16}/>Create project</button>
   </form></div>, document.body)}</>;
 }

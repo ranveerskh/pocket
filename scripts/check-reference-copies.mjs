@@ -34,7 +34,8 @@ globalThis.fetch = async (_url, options) => {
 };
 try {
   const copy = await saveReferenceCopy(old, {image: photo, audio: voice});
-  assert.equal((await database()).version, 2);
+  assert.equal((await database()).version, 3);
+  assert.ok((await database()).objectStoreNames.contains('posters'));
   assert.equal(await (await getStored('old-video')).blob.text(), 'video');
   assert.equal(calls.length, 0, 'Offline saves never contact a pod');
   assert.equal(await copy.image.text(), 'actual photo bytes');

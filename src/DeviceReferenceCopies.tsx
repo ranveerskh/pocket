@@ -1,3 +1,4 @@
+import ActionMenu from './ActionMenu';
 import {useEffect, useRef, useState} from 'react';
 import {HardDrive, Upload, Trash2, Download} from 'lucide-react';
 import {cacheUploadedReference, copyForCharacter, deleteReferenceCopies, getReferenceCopy, hasCompleteReferenceCopy, setReferenceCollection, type ReferenceCopy} from './reference-copies';
@@ -78,7 +79,7 @@ export default function DeviceReferenceCopies(props: Props) {
       {missing.length > 0 && <button className="button secondary" disabled={blocked || !props.connected} onClick={() => void operate('cache')}><Download size={14}/>Save current references to device · {missing.length}</button>}
       {selected.length>0&&<button className="button secondary" disabled={blocked||!props.connected} onClick={()=>void operate('restore',selected)}>Upload selected · {selected.length}</button>}
       {notOnPod.length > 0 && <button className="button secondary" disabled={blocked || !props.connected} onClick={() => void operate('restore', notOnPod)}><Upload size={14}/>Upload all to this pod · {notOnPod.length}</button>}
-      {props.copies.length > 0 && <button className="button danger" disabled={blocked} onClick={() => void remove(props.copies, true)}><Trash2 size={14}/>Delete all device references · {props.copies.length}</button>}
+      {props.copies.length > 0 && <ActionMenu label="Device reference actions"><button className="button danger" disabled={blocked} onClick={() => void remove(props.copies, true)}><Trash2 size={14}/>Delete all device references · {props.copies.length}</button></ActionMenu>}
     </div>
     {!props.copies.length && <p className="bulk-note">No device copies yet. Save a new reference, or copy existing files while their original pod is available.</p>}
     <div className="device-reference-list">{visible.map(copy => <article className="device-reference-card" key={copy.id}>

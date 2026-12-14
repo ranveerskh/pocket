@@ -1,3 +1,4 @@
+import {useClock} from './useClock';
 import ProjectPicker from './ProjectPicker';
 import {finishClock, type RecentProjects, type ProjectOrder} from './mobile-model';
 import Timing from './Timing';
@@ -22,7 +23,8 @@ function jobKey(job: Job) {
   return job.batchId ? job.batchId + ':' + job.batchIndex : job.id;
 }
 
-function Progress({job, average, similar, now}: {job: Job; average?: number; similar?:boolean; now: number}) {
+function Progress({job, average, similar}: {job: Job; average?: number; similar?:boolean}) {
+  const now=useClock(['queued','running','unknown'].includes(job.state));
   const timing = jobTiming(job, now);
   const running = job.state === 'running';
   const ready = job.state === 'complete' && Boolean(job.files?.length);
@@ -82,6 +84,12 @@ type Props = {
   onFocusConsumed?: () => void;
 };
 
+function WorkspaceClock({jobs}:{jobs:Job[]}){
+ const samples=useTimingHistory(jobs),now=useClock(jobs.some(job=>!job.hidden&&ACTIVE.has(job.state)));
+ const remaining=queueRemaining(jobs,samples,now),finish=finishClock(remaining.seconds,remaining.overdue,remaining.count,now);
+ return <><time className="workspace-remaining" aria-label="Estimated time remaining for all running and queued generations" title={remaining.seconds===null?'Waiting for matching timing history or queue status':'Estimated remaining across all projects. Parallel pods overlap; paused shots excluded. Unknown start times use the full average. A plus means a running shot exceeded its estimate.'}><Clock3 size={15}/>{remaining.seconds===null?'—:—':'≈ '+queueClock(remaining.seconds)+(remaining.overdue?'+':'')}</time>{remaining.count>0&&<span className="workspace-finish">{finish?'Finish ≈ '+finish:remaining.overdue?'Updating estimate…':'Finish estimate unavailable'}</span>}</>;
+}
+
 export default function ProjectWorkspace(p: Props) {
   const [sceneColumns,setSceneColumns]=useState(()=>{try{const saved=localStorage.getItem('pocket-scene-columns');return ['1','2','3','4'].includes(saved||'')?saved!:'auto';}catch{return 'auto';}});
   const [sort,setSort]=useState<GallerySort>(()=>{try{const saved=localStorage.getItem('pocket-workspace-sort');return saved==='oldest'||saved==='newest'?saved:'scene';}catch{return 'scene';}});
@@ -97,7 +105,6 @@ export default function ProjectWorkspace(p: Props) {
   const [pauseBatch,setPauseBatch]=useState('');
   const [sidebar, setSidebar] = useState(false);
   const [showComposer, setShowComposer] = useState(true);
-  const [now, setNow] = useState(Date.now);
   const feed = useRef<HTMLDivElement>(null);
   const composerPanel = useRef<HTMLElement>(null);
   const mobileSheet = mobileComposer && window.matchMedia('(max-width: 760px)').matches;
@@ -137,15 +144,6 @@ export default function ProjectWorkspace(p: Props) {
     return result;
   }, [samples, p.jobs]);
 
-  const remaining=queueRemaining(p.jobs,samples,now);
-  const finish=finishClock(remaining.seconds,remaining.overdue,remaining.count,now);
-  const activeRunning=p.jobs.filter(j=>!j.hidden&&ACTIVE.has(j.state)).length;
-  useEffect(() => {
-    if (!activeRunning) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [activeRunning]);
   useEffect(() => {
     const position = isLocal ? scrollPositions.get(p.folder) : undefined;
     setLimit(position?.limit ?? PAGE_SIZE);
@@ -233,8 +231,7 @@ export default function ProjectWorkspace(p: Props) {
        </details>
       </div>
       <div className="workspace-action-row">
-       <time className="workspace-remaining" aria-label="Estimated time remaining for all running and queued generations" title={remaining.seconds===null?'Waiting for matching timing history or queue status':"Estimated remaining across all projects. Parallel pods overlap; paused shots excluded. Unknown start times use the full average. A plus means a running shot exceeded its estimate."}><Clock3 size={15}/>{remaining.seconds===null?'—:—':'≈ '+queueClock(remaining.seconds)+(remaining.overdue?'+':'')}</time>
-       {remaining.count>0&&<span className="workspace-finish">{finish?'Finish ≈ '+finish:remaining.overdue?'Updating estimate…':'Finish estimate unavailable'}</span>}
+       <WorkspaceClock jobs={p.jobs}/>
        {running.length>0&&<button className="text-button running-shot-link" aria-label="Jump to running shot" title="Jump to running shot" onClick={()=>jump(running[0])}><Play size={14}/><span>Running shot</span></button>}
        <button className="button primary local-mobile-compose" onClick={compose}><Plus size={17}/>Compose</button>
        {p.onPause&&<div className="workspace-pause-controls"><details><summary title="Pause or resume shots"><Pause size={14}/>Pause</summary><div className="workspace-pause-menu"><label className="field-label">Shots to control<select value={pauseBatch} onChange={e=>setPauseBatch(e.target.value)}><option value="">All shots in this project</option>{pauseBatches.map((id,i)=><option key={id} value={id}>Batch {i+1} · {new Date(items.find(j=>j.batchId===id)!.created).toLocaleString()}</option>)}</select></label><div className="workspace-pause-actions"><button className="button secondary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['queued','running','unknown','pausing'].includes(j.state))} onClick={()=>void p.onPause?.(pauseItems,'after')}>Pause after current</button><button className="button secondary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['queued','running','unknown','pausing'].includes(j.state))} onClick={()=>void p.onPause?.(pauseItems,'now')}>Pause all now</button><button className="button primary" disabled={p.busy||p.pauseBusy||p.cancelling.length>0||!pauseItems.some(j=>['paused','resuming'].includes(j.state))} onClick={()=>void p.onResume?.(pauseItems)}>Resume paused shots</button></div><p>Pause after current lets the running shot finish. Pause now restarts interrupted shots from the beginning when resumed. Wait for pause confirmation before stopping RunPod. Pod start never resumes shots automatically.</p></div></details></div>}
@@ -282,11 +279,11 @@ export default function ProjectWorkspace(p: Props) {
               <div className="workspace-shot-body">
                 {job.state==='running'?<button className="shot-timing-trigger" aria-label={'Generation timing for '+creationLabel(job)} onClick={()=>{setMobileComposer(false);setTimingSelection(jobKey(job));}}>
                   <strong>{creationLabel(job)}</strong><span className="shot-timing-title" title={creationTitle(job)}>{creationTitle(job)}</span>
-                  <Progress job={job} average={averages.get(timingBucket(job))?.average} similar={averages.get(timingBucket(job))?.similar} now={now}/>
+                  <Progress job={job} average={averages.get(timingBucket(job))?.average} similar={averages.get(timingBucket(job))?.similar}/>
                 </button>:<><strong>{creationLabel(job)}</strong>
                 <p title={creationTitle(job)}>{creationTitle(job)}</p>
                 {ready&&<DownloadButton job={job} className="text-button shot-save" label="Save"/>}
-                <Progress job={job} average={averages.get(timingBucket(job))?.average} similar={averages.get(timingBucket(job))?.similar} now={now}/></>}
+                <Progress job={job} average={averages.get(timingBucket(job))?.average} similar={averages.get(timingBucket(job))?.similar}/></>}
                 <div className="shot-actions">
                 {p.onPause&&['running','queued','unknown','pausing'].includes(job.state)&&<button className="text-button" disabled={p.pauseBusy||p.busy||p.cancelling.length>0} onClick={()=>void p.onPause?.([job],'now')}><Pause size={12}/>{job.state==='pausing'?'Retry Pause':'Pause'}</button>}
                 {p.onResume&&['paused','resuming'].includes(job.state)&&<button className="text-button" disabled={p.pauseBusy||p.busy||p.cancelling.length>0} onClick={()=>void p.onResume?.([job])}><Play size={12}/>{job.state==='resuming'?'Recover Resume':'Resume'}</button>}
@@ -327,7 +324,7 @@ export default function ProjectWorkspace(p: Props) {
       </aside>
     </div>
     {actionJob&&createPortal(<div className="modal-backdrop shot-actions-backdrop" onClick={e=>{if(e.target===e.currentTarget)setActionsFor('');}}><section ref={actionsDialog} className="panel shot-actions-dialog" role="dialog" aria-modal="true" aria-label={'Actions for '+creationLabel(actionJob)}><header><strong>{creationLabel(actionJob)}</strong><button className="icon-button" aria-label="Close scene actions" onClick={()=>setActionsFor('')}><X size={20}/></button></header><p>{creationTitle(actionJob)}</p><button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onReuse(actionJob);compose();}}>Reuse prompt</button>{actionJob.mode==='image'&&actionJob.state==='complete'&&!!actionJob.files?.length&&<button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onReference(actionJob);compose();}}>Use as reference</button>}<button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onManage();}}>Manage / move / delete</button></section></div>,document.body)}
-    {timingJob&&createPortal(<div className="local-preview-backdrop timing-dialog-backdrop" onClick={e=>{if(e.target===e.currentTarget)setTimingSelection('');}}><section ref={timingDialog} className="panel workspace-timing-dialog" role="dialog" aria-modal="true" aria-label={'Generation timing for '+creationLabel(timingJob)}><header><strong>{creationLabel(timingJob)}</strong><button autoFocus className="icon-button" aria-label="Close generation timing" onClick={()=>setTimingSelection('')}><X size={20}/></button></header><Timing jobs={p.jobs} candidate={timingJob} current={timingJob} elapsed={now}/></section></div>,document.body)}
+    {timingJob&&createPortal(<div className="local-preview-backdrop timing-dialog-backdrop" onClick={e=>{if(e.target===e.currentTarget)setTimingSelection('');}}><section ref={timingDialog} className="panel workspace-timing-dialog" role="dialog" aria-modal="true" aria-label={'Generation timing for '+creationLabel(timingJob)}><header><strong>{creationLabel(timingJob)}</strong><button autoFocus className="icon-button" aria-label="Close generation timing" onClick={()=>setTimingSelection('')}><X size={20}/></button></header><Timing jobs={p.jobs} candidate={timingJob} current={timingJob} elapsed={0}/></section></div>,document.body)}
     {selectedJob&&createPortal(<div className="local-preview-backdrop" onClick={e=>{if(e.target===e.currentTarget)closePreview();}}>{clipPreview}</div>,document.body)}
   </section>;
 }

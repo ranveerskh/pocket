@@ -1,6 +1,6 @@
 import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import assert from 'node:assert/strict';
 import * as timing from '../src/timing.ts';
-const jsx=(type,props)=>({type,props:props||{}}),modules={'react/jsx-runtime':{jsx,jsxs:jsx},'lucide-react':{},'./useTimingHistory':{useTimingHistory:()=>[]},'./timing':timing};
+const jsx=(type,props)=>({type,props:props||{}}),modules={'react/jsx-runtime':{jsx,jsxs:jsx},'lucide-react':{},'./useTimingHistory':{useTimingHistory:()=>[]},'./useClock':{useClock:()=>Date.now()},'./timing':timing};
 const scope={exports:{},require:name=>modules[name]||{}};
 vm.runInNewContext(ts.transpile(fs.readFileSync('src/Timing.tsx','utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}),scope);
 const base={id:'shot',base:'https://pod.proxy.runpod.net',prompt:'Scene',mode:'video',workflowId:'builtin-r2v',duration:5,quality:'high',aspect:'landscape',seed:1,device:'RTX 5090',created:Date.now()-216000,state:'running'};
