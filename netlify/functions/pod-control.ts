@@ -36,10 +36,20 @@ export default async function control(req:Request){
  if(req.method==='PUT'){const pods=await list();await disableWatches();const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},cipherKey,new TextEncoder().encode(key));await store.setJSON(id,{iv:Array.from(iv),data:Array.from(new Uint8Array(data))});return json({configured:true,pods});}
  if(!saved)return json({error:'Add your RunPod API key first.'},401);
  if(req.method==='GET'&&new URL(req.url).searchParams.has('account')){
-  const r=await fetch('https://api.runpod.io/graphql',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({query:'query { myself { clientBalance currentSpendPerHr } }'}),signal:AbortSignal.timeout(10000),redirect:'manual'});
-  const d:any=await r.json();const user=d?.data?.myself;
-  if(!r.ok||d.errors?.length||typeof user?.clientBalance!=='number'||typeof user?.currentSpendPerHr!=='number')return json({error:'Balance unavailable. Check account-read permission on your RunPod API key.'},502);
-  return json({balance:user.clientBalance,rate:user.currentSpendPerHr,currency:'USD',updatedAt:Date.now()});
+  let balance:unknown,rate:unknown;
+  try {
+   const [billing,limits]=await Promise.all([api('/billing/balance'),api('/account/limits')]);
+   balance=billing.balanceAmount;rate=limits.spendRate?.current;
+   if(typeof balance!=='number'||!Number.isFinite(balance)||typeof rate!=='number'||!Number.isFinite(rate))throw Error('Incomplete billing response');
+  } catch {
+   try {
+    const r=await fetch('https://api.runpod.io/graphql',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({query:'query { myself { clientBalance currentSpendPerHr } }'}),signal:AbortSignal.timeout(10000),redirect:'manual'});
+    const d:any=await r.json();if(!r.ok||d.errors?.length)throw Error('GraphQL failed');
+    balance=d?.data?.myself?.clientBalance;rate=d?.data?.myself?.currentSpendPerHr;
+   } catch {return json({error:'Balance unavailable. Check RunPod billing and account read access, then retry.'},502);}
+  }
+  if(typeof balance!=='number'||!Number.isFinite(balance)||typeof rate!=='number'||!Number.isFinite(rate))return json({error:'RunPod returned incomplete balance or spending information.'},502);
+  return json({balance,rate,currency:'USD',updatedAt:Date.now()});
  }
  const podId=req.method==='GET'?new URL(req.url).searchParams.get('pod'):body.id;
  if(req.method==='GET'&&validId(podId)){const pod=safePod(await api('/pods/'+encodeURIComponent(podId)));return json({configured:true,pod,watch:publicWatch(await watchStore().get(watchKey(id,podId),{type:'json'}) as PodWatch|null)});}

@@ -12,7 +12,7 @@ export async function readPodKey(access:string){
 }
 export async function podAPI(key:string,path:string,method='GET',body?:object){
  const r=await fetch('https://api.runpod.io/v2'+path,{method,headers:{Authorization:'Bearer '+key,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(5000),redirect:'manual'});
- if(!r.ok)throw Error('RunPod request failed ('+r.status+').');return r.json() as Promise<any>;
+ if(!r.ok){const error=new Error('RunPod request failed ('+r.status+').') as Error&{status?:number};error.status=r.status;throw error;}return r.json() as Promise<any>;
 }
 export async function comfyRead(pod:string,port:number,path:string){
  if(!/^[a-z0-9-]+$/.test(pod)||!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid pod address.');
@@ -42,6 +42,7 @@ export async function checkWatch(key:string,now=Date.now()){
    if(now-(w.checkedAt||w.armedAt)<120000)return;
    const pod=await podAPI(apiKey,'/pods/'+w.pod);
    if(['EXITED','STOPPED'].includes(pod.status)){await store.setJSON(key,{...w,state:'stopped',access:'',checkedAt:now,message:'Pod stopped. Storage charges may continue.'},{onlyIfMatch:record.etag});return;}
+   if(['STOPPING','TERMINATING'].includes(pod.status)){await store.setJSON(key,{...w,checkedAt:now,message:'Stop requested. Waiting for RunPod to confirm the pod has stopped.'},{onlyIfMatch:record.etag});return;}
    // Recover a worker crash or lost response through fresh queue/history checks.
    // Never blindly repeat a power action from an ambiguous response.
    await store.setJSON(key,{...w,state:'armed',idleAt:undefined,checkedAt:now,message:'Rechecking queue before retrying an unconfirmed stop.'},{onlyIfMatch:record.etag});return;
@@ -59,11 +60,13 @@ export async function checkWatch(key:string,now=Date.now()){
   if(!Array.isArray(pod.actions)||!pod.actions.includes('stop'))throw Error('Pod cannot stop in its current state. Check RunPod.');
   const stopped=await podAPI(apiKey,'/pods/'+w.pod+'/action','POST',{action:'stop'});
   // Never automatically retry an ambiguous power write.
-  await store.setJSON(key,{...claim,state:'stopped',access:'',checkedAt:Date.now(),message:'Stop accepted by RunPod. Storage charges may continue.'},{onlyIfMatch:latest.etag});
+  const confirmed=['EXITED','STOPPED'].includes(stopped.status);
+  await store.setJSON(key,{...claim,state:confirmed?'stopped':'stopping',access:confirmed?'':claim.access,checkedAt:Date.now(),message:confirmed?'Pod stopped. Storage charges may continue.':'Stop requested. Waiting for RunPod to confirm the pod has stopped.'},{onlyIfMatch:latest.etag});
   void stopped;
  }catch(e){
   const latest=await store.getWithMetadata(key,{type:'json'});if(!latest||latest.data.generation!==w.generation)return;
   const stopping=latest.data.state==='stopping',removed=(e as Error).message.includes('API key removed');
-  await store.setJSON(key,{...latest.data,state:removed?'attention':latest.data.state,access:removed?'':latest.data.access,checkedAt:now,message:stopping?'Verifying an unconfirmed stop with RunPod.':(e as Error).message},{onlyIfMatch:latest.etag});
+  const status=(e as Error&{status?:number}).status;const rejected=stopping&&!!status&&status>=400&&status<500&&status!==429;
+  await store.setJSON(key,{...latest.data,state:removed||rejected?'attention':latest.data.state,access:removed||rejected?'':latest.data.access,checkedAt:now,message:rejected?'RunPod rejected the stop request ('+status+'). Check pod permissions and stop it manually.':stopping?'Verifying an unconfirmed stop with RunPod.':(e as Error).message},{onlyIfMatch:latest.etag});
  }
 }
