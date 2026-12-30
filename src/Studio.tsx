@@ -271,7 +271,7 @@ export default function Studio(){
  function navigate(next:string){setNavigationKey(value=>value+1);setTab(next);}
 
  const lockedForSubmit=busy||refBusy||checking||bulkState.adding||bulkCancelBusy||queuePause.busy;
- function openProject(project?:string){setSingleOverride(false);if(!chooseProject(project||''))return;setMessage('');setTab(composerMode.bulk?'bulk':'create');}
+ function openProject(project?:string){setSingleOverride(false);if(!chooseProject(project||''))return false;setMessage('');setTab(composerMode.bulk?'bulk':'create');return true;}
  function openCreate(project?:string){if(project){openProject(project);return;}setSingleOverride(false);if(!chooseProject(''))return;setMessage('');setTab('standalone');}
  const nav=[
   {id:'library',label:'Projects',icon:Film},
@@ -335,7 +335,7 @@ export default function Studio(){
  {standalone&&<section className="standalone-create" aria-label="Create">
   <header className="standalone-create-header">
    <h1>Quick create</h1>
-   <ProjectPicker folders={vault.folders} value={saveFolder} recent={recent} order={projectOrder} disabled={lockedForSubmit} label="Save to project" onChange={chooseProject} onCreate={newProject}/>
+   <ProjectPicker folders={vault.folders} value={saveFolder} recent={recent} order={projectOrder} disabled={lockedForSubmit} label="Save to project" runningFolders={[...new Set(jobs.filter(j=>!j.hidden&&j.state==='running').map(j=>j.folder||''))]} onChange={chooseProject} onCreate={newProject}/>
    <div className="composer-modes">
     <button aria-pressed={!composerMode.bulk} disabled={lockedForSubmit} onClick={()=>composerMode.choose(false)}>Single</button>
     <button aria-pressed={composerMode.bulk} disabled={lockedForSubmit} onClick={()=>composerMode.choose(true)}>Bulk</button>
@@ -398,5 +398,5 @@ export default function Studio(){
  </section>}
  {(tab==='library'||tab==='private'&&privateOpen)&&<Gallery projectColumns={projectColumns} onBusy={setGalleryBusy} currentBase={base} key={tab+'-'+mediaProject} initialFolder={mediaProject||undefined} privateView={tab==='private'&&privateOpen} onClosePrivate={()=>{setPrivateOpen(false);setTab('library');void vault.lock().catch(e=>setMessage(e.message));}} vault={vault} busy={busy||!!active} onReuse={reuse} onReference={useAsReference} onCreate={openCreate} onOpenProject={mediaProject?undefined:openProject}/>}
 
- <CompletionAlerts showPreferences={tab==='settings'} jobs={jobs} loaded={vault.loaded} locked={vault.legacyLocked} onOpen={()=>{setPrivateOpen(false);setTab('library');}}/><footer className="footer"><button className="footer-brand" disabled={refBusy||galleryBusy} onClick={()=>setPrivatePrompt(true)}>POCKET STUDIO · VERSION 10.3.2</button></footer></main><QueueStrip jobs={jobs} onOpen={target=>{openProject(target.folder);setFocusJobKey(target.batchId?target.batchId+':'+target.batchIndex:target.id);}}/>{privatePrompt&&<PrivateAccess vault={vault} onClose={()=>setPrivatePrompt(false)} onOpen={()=>{setPrivatePrompt(false);setPrivateOpen(true);setTab('private');}}/>}</div></DeviceLibraryProvider>;
+ <CompletionAlerts showPreferences={tab==='settings'} jobs={jobs} loaded={vault.loaded} locked={vault.legacyLocked} onOpen={()=>{setPrivateOpen(false);setTab('library');}}/><footer className="footer"><button className="footer-brand" disabled={refBusy||galleryBusy} onClick={()=>setPrivatePrompt(true)}>POCKET STUDIO · VERSION 10.3.2</button></footer></main><QueueStrip jobs={jobs} onOpen={target=>{if(openProject(target.folder))setFocusJobKey(target.batchId?target.batchId+':'+target.batchIndex:target.id);}} onPreview={target=>{if(openProject(target.folder))setFocusJobKey(target.batchId?target.batchId+':'+target.batchIndex:target.id);}} onProject={target=>{openProject(target.folder);}}/>{privatePrompt&&<PrivateAccess vault={vault} onClose={()=>setPrivatePrompt(false)} onOpen={()=>{setPrivatePrompt(false);setPrivateOpen(true);setTab('private');}}/>}</div></DeviceLibraryProvider>;
 }

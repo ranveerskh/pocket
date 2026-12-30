@@ -209,6 +209,7 @@ export default function ProjectWorkspace(p: Props) {
   function compose() {
     setShowComposer(true);
     setMobileComposer(true);
+    requestAnimationFrame(()=>{if(composerPanel.current)composerPanel.current.scrollTop=0;});
   }
   function jump(job: Job) {
     const index = items.filter(item => !FAILED.has(item.state)).indexOf(job);
@@ -222,7 +223,7 @@ export default function ProjectWorkspace(p: Props) {
       <div className="workspace-project-row">
        <div className="workspace-project-group">
         <button className="button secondary workspace-back" aria-label="Back to projects" onClick={p.onProjects} disabled={p.busy}><ArrowLeft size={16}/></button>
-        <ProjectPicker folders={p.folders} value={p.folder} recent={p.recentProjects||{}} order={p.projectOrder} disabled={p.busy} label="Current project" onChange={p.onFolder} onCreate={name=>{if(!p.onNewProject)throw Error('Project creation unavailable.');p.onNewProject(name);}}/>
+        <ProjectPicker folders={p.folders} value={p.folder} recent={p.recentProjects||{}} order={p.projectOrder} disabled={p.busy} label="Current project" runningFolders={[...new Set(p.jobs.filter(j=>!j.hidden&&j.state==='running').map(j=>j.folder||''))]} onChange={p.onFolder} onCreate={name=>{if(!p.onNewProject)throw Error('Project creation unavailable.');p.onNewProject(name);}}/>
        </div>
        <details className="workspace-view-menu"><summary>View <ChevronDown size={15}/></summary>         <div className="workspace-view-tools">
           {<label className="local-scene-layout">Sort<select aria-label="Sort scenes" value={sort} onChange={e=>{const next=e.target.value as GallerySort;setSort(next);setLimit(PAGE_SIZE);try{localStorage.setItem('pocket-workspace-sort',next);}catch{}}}><option value="scene">Scene order</option><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>}
