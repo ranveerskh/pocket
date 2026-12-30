@@ -60,3 +60,11 @@
 .project-workspace .workspace-project-group{gap:4px}
 @media(max-width:380px){.project-workspace .workspace-back{flex-basis:34px!important}.project-picker-icon{flex-basis:34px}.project-workspace .workspace-view-menu>summary{padding-inline:8px}}
 @media(max-width:380px){.project-workspace .workspace-view-menu>summary span{display:none}.project-workspace .workspace-view-menu>summary{width:38px;min-width:38px;padding:0}}
+.global-queue-strip .queue-strip-unsaved{flex:none;border-left:1px solid var(--line);font-size:11px}
+.global-queue-strip .queue-strip-unsaved span{font-size:13px;font-weight:600}
+.global-queue-strip .queue-strip-unsaved small{font-size:10px;font-weight:400}
+@media(max-width:430px){.global-queue-strip>button{padding-inline:5px;gap:3px}.global-queue-strip .queue-strip-project svg:last-child{display:none}.global-queue-strip .queue-strip-status strong{font-size:10px}.global-queue-strip .queue-strip-status small{font-size:9px}}
+.local-scene-grid[data-columns="4"] .shot-compact-title{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:0;border:0;background:transparent;text-align:left;color:var(--text);cursor:pointer}
+.local-scene-grid[data-columns="4"] .shot-number{display:block;color:var(--accent);font-size:11px;font-weight:600;white-space:nowrap}
+.local-scene-grid[data-columns="4"] .shot-timing-trigger .shot-progress span{white-space:nowrap;font-size:10px;letter-spacing:-.02em}
+.local-scene-grid[data-columns="4"] .shot-compact-title strong{display:flex;align-items:center;gap:2px;white-space:nowrap}

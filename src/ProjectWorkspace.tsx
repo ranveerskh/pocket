@@ -14,6 +14,7 @@ import {queueRemaining, queueClock, estimatedPercent, jobTiming, mergeTimingSamp
 import {useTimingHistory} from './useTimingHistory';
 import type {Folder, Job} from './vault';
 import {canCancelBulk} from './bulk-cancel';
+import {SAVE_STATUS_EVENT,readyVideo,isSkipped,setSkipSaving} from './save-status';
 
 const PAGE_SIZE = 24;
 const scrollPositions = new Map<string, {top: number; limit: number}>();
@@ -23,7 +24,8 @@ function jobKey(job: Job) {
   return job.batchId ? job.batchId + ':' + job.batchIndex : job.id;
 }
 
-function Progress({job, average, similar}: {job: Job; average?: number; similar?:boolean}) {
+function Progress({job, average, similar,compact=false}: {job: Job; average?: number; similar?:boolean;compact?:boolean}) {
+  const displayTime=(seconds:number)=>compact?queueClock(seconds).padStart(5,'0'):timeLabel(seconds);
   const now=useClock(['queued','running','unknown'].includes(job.state));
   const timing = jobTiming(job, now);
   const running = job.state === 'running';
@@ -36,7 +38,7 @@ function Progress({job, average, similar}: {job: Job; average?: number; similar?
     submitting: isLocal?'Sending to PC':'Sending to RunPod',
     submission_unknown: 'Submission needs recovery',
     queued: job.queuePosition ? 'Queued #' + job.queuePosition : 'Queued',
-    running: timing.generation===null&&average?'≈ '+timeLabel(average)+' estimated total':(timing.generation === null ? '—' : (job.timingSource==='inferred'?'≈ ':'')+timeLabel(timing.generation)) + ' / ' + (average ? (similar?'≈ ':'')+timeLabel(average) : '—'),
+    running: timing.generation===null&&average?'≈ '+displayTime(average)+' estimated total':(timing.generation === null ? '—' : (job.timingSource==='inferred'?'≈ ':'')+displayTime(timing.generation)) + ' / ' + (average ? (similar?'≈ ':'')+displayTime(average) : '—'),
     unknown: isLocal?'Checking PC status':'Checking RunPod status',
     complete: ready ? 'Ready' : 'Output unavailable',
     error: 'Failed',
@@ -101,6 +103,8 @@ export default function ProjectWorkspace(p: Props) {
   const [selected, setSelected] = useState('');
   const [timingSelection,setTimingSelection]=useState('');
   const [actionsFor,setActionsFor]=useState('');
+  const [saveRevision,setSaveRevision]=useState(0),[skipError,setSkipError]=useState('');void saveRevision;
+  useEffect(()=>{const update=()=>setSaveRevision(n=>n+1);window.addEventListener(SAVE_STATUS_EVENT,update);window.addEventListener('storage',update);return()=>{window.removeEventListener(SAVE_STATUS_EVENT,update);window.removeEventListener('storage',update);};},[]);
   const actionsDialog=useRef<HTMLElement>(null);
   const timingDialog=useRef<HTMLElement>(null);
   const [mobileComposer, setMobileComposer] = useState(false);
@@ -276,18 +280,21 @@ export default function ProjectWorkspace(p: Props) {
         <div className="workspace-shots local-scene-grid" data-columns={sceneColumns}>
           {showing.slice(0, limit).map(job => {
             const ready = job.state === 'complete' && Boolean(job.files?.length);
+            const shot=(job.basePrompt||job.prompt).match(/(?:^|\n)\s*\*?\s*SCENE[ \t]+(?:[A-Z][A-Z0-9-]*_)?(\d{1,4}[A-Z]{0,2})\b/i)?.[1];
+            const compactReady=sceneColumns==='4'&&ready;
+            const cardLabel=sceneColumns==='4'&&Number.isInteger(job.batchIndex)?'Prompt '+String(job.batchIndex!+1).padStart(2,'0'):creationLabel(job);
             return <article className={"workspace-shot panel"+(selected===jobKey(job)?" is-playing":"")} aria-current={selected===jobKey(job)?true:undefined} id={'shot-' + jobKey(job)} key={jobKey(job)}>
               {ready && <button className="shot-preview-button" onClick={() => {setMobileComposer(false);setSelected(jobKey(job));}} aria-label={(isLocal?'Preview ':'Play ') + creationLabel(job)}>
                 <WatchedPreview job={job}/>
               </button>}
               <div className="workspace-shot-body">
                 {job.state==='running'?<button className="shot-timing-trigger" aria-label={'Generation timing for '+creationLabel(job)} onClick={()=>{setMobileComposer(false);setTimingSelection(jobKey(job));}}>
-                  <strong>{creationLabel(job)}</strong><span className="shot-timing-title" title={creationTitle(job)}>{creationTitle(job)}</span>
-                  <Progress job={job} average={averages.get(timingBucket(job))?.average} similar={averages.get(timingBucket(job))?.similar}/>
-                </button>:<><strong>{creationLabel(job)}</strong>
-                <p title={creationTitle(job)}>{creationTitle(job)}</p>
+                  <strong>{cardLabel}</strong>{sceneColumns==='4'&&shot&&<span className="shot-number">Shot {shot}</span>}<span className="shot-timing-title" title={creationTitle(job)}>{creationTitle(job)}</span>
+                  <Progress job={job} average={averages.get(timingBucket(job))?.average} similar={averages.get(timingBucket(job))?.similar} compact={sceneColumns==='4'}/>
+                </button>:<>{compactReady?<button className="shot-compact-title" aria-label={'Actions for '+creationLabel(job)} onClick={()=>setActionsFor(jobKey(job))}><strong>{cardLabel} <Ellipsis size={12} aria-hidden="true"/></strong>{shot&&<span className="shot-number">Shot {shot}</span>}</button>:<><strong>{cardLabel}</strong>{sceneColumns==='4'&&shot&&<span className="shot-number">Shot {shot}</span>}</>}
+                {!compactReady&&<p title={creationTitle(job)}>{creationTitle(job)}</p>}
                 {ready&&<DownloadButton job={job} className="text-button shot-save" label="Save"/>}
-                <Progress job={job} average={averages.get(timingBucket(job))?.average} similar={averages.get(timingBucket(job))?.similar}/></>}
+                {!compactReady&&<Progress job={job} average={averages.get(timingBucket(job))?.average} similar={averages.get(timingBucket(job))?.similar} compact={sceneColumns==='4'}/>}</>}
                 <div className="shot-actions">
                 {p.onPause&&['running','queued','unknown','pausing'].includes(job.state)&&<button className="text-button" disabled={p.pauseBusy||p.busy||p.cancelling.length>0} onClick={()=>void p.onPause?.([job],'now')}><Pause size={12}/>{job.state==='pausing'?'Retry Pause':'Pause'}</button>}
                 {p.onResume&&['paused','resuming'].includes(job.state)&&<button className="text-button" disabled={p.pauseBusy||p.busy||p.cancelling.length>0} onClick={()=>void p.onResume?.([job])}><Play size={12}/>{job.state==='resuming'?'Recover Resume':'Resume'}</button>}
@@ -295,7 +302,7 @@ export default function ProjectWorkspace(p: Props) {
                   <Square size={12}/>Stop
                 </button>}
                 </div>
-                {!ACTIVE.has(job.state)&&job.state!=='pausing'&&job.state!=='resuming'&&<button className="text-button shot-more-trigger" aria-label={'More actions for '+creationLabel(job)} aria-haspopup="dialog" aria-expanded={actionsFor===jobKey(job)} onClick={()=>setActionsFor(jobKey(job))}><Ellipsis size={15}/>More</button>}
+                {!compactReady&&!ACTIVE.has(job.state)&&job.state!=='pausing'&&job.state!=='resuming'&&<button className="text-button shot-more-trigger" aria-label={'More actions for '+creationLabel(job)} aria-haspopup="dialog" aria-expanded={actionsFor===jobKey(job)} onClick={()=>setActionsFor(jobKey(job))}><Ellipsis size={15}/>More</button>}
               </div>
             </article>;
           })}
@@ -327,7 +334,7 @@ export default function ProjectWorkspace(p: Props) {
         </div>
       </aside>
     </div>
-    {actionJob&&createPortal(<div className="modal-backdrop shot-actions-backdrop" onClick={e=>{if(e.target===e.currentTarget)setActionsFor('');}}><section ref={actionsDialog} className="panel shot-actions-dialog" role="dialog" aria-modal="true" aria-label={'Actions for '+creationLabel(actionJob)}><header><strong>{creationLabel(actionJob)}</strong><button className="icon-button" aria-label="Close scene actions" onClick={()=>setActionsFor('')}><X size={20}/></button></header><p>{creationTitle(actionJob)}</p><button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onReuse(actionJob);compose();}}>Reuse prompt</button>{actionJob.mode==='image'&&actionJob.state==='complete'&&!!actionJob.files?.length&&<button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onReference(actionJob);compose();}}>Use as reference</button>}<button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onManage();}}>Manage / move / delete</button></section></div>,document.body)}
+    {actionJob&&createPortal(<div className="modal-backdrop shot-actions-backdrop" onClick={e=>{if(e.target===e.currentTarget)setActionsFor('');}}><section ref={actionsDialog} className="panel shot-actions-dialog" role="dialog" aria-modal="true" aria-label={'Actions for '+creationLabel(actionJob)}><header><strong>{creationLabel(actionJob)}</strong><button className="icon-button" aria-label="Close scene actions" onClick={()=>setActionsFor('')}><X size={20}/></button></header><p>{creationTitle(actionJob)}</p><button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onReuse(actionJob);compose();}}>Reuse prompt</button>{actionJob.mode==='image'&&actionJob.state==='complete'&&!!actionJob.files?.length&&<button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onReference(actionJob);compose();}}>Use as reference</button>}{readyVideo(actionJob)&&<button className="button secondary" onClick={()=>{try{setSkipSaving([actionJob],!isSkipped(actionJob));setSkipError('');}catch{setSkipError('Could not update save status on this device.');}}}>{isSkipped(actionJob)?'Mark for saving':'Skip saving'}</button>}{skipError&&<p role="alert">{skipError}</p>}<button className="button secondary" disabled={p.busy} onClick={()=>{setActionsFor('');p.onManage();}}>Manage / move / delete</button></section></div>,document.body)}
     {timingJob&&createPortal(<div className="local-preview-backdrop timing-dialog-backdrop" onClick={e=>{if(e.target===e.currentTarget)setTimingSelection('');}}><section ref={timingDialog} className="panel workspace-timing-dialog" role="dialog" aria-modal="true" aria-label={'Generation timing for '+creationLabel(timingJob)}><header><strong>{creationLabel(timingJob)}</strong><button autoFocus className="icon-button" aria-label="Close generation timing" onClick={()=>setTimingSelection('')}><X size={20}/></button></header><Timing jobs={p.jobs} candidate={timingJob} current={timingJob} elapsed={0}/></section></div>,document.body)}
     {selectedJob&&createPortal(<div className="local-preview-backdrop" onClick={e=>{if(e.target===e.currentTarget)closePreview();}}>{clipPreview}</div>,document.body)}
   </section>;
