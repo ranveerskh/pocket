@@ -64,6 +64,8 @@ type Props = {
   recentProjects?: RecentProjects;
   projectOrder?:ProjectOrder;
   navigationKey?: number;
+  composeRequest?: number;
+  onComposeConsumed?: () => void;
   onMode: (bulk: boolean) => void;
   onProjects: () => void;
   onManage: () => void;
@@ -115,6 +117,7 @@ export default function ProjectWorkspace(p: Props) {
     const key=(e:KeyboardEvent)=>{if(document.querySelector('.modal-backdrop'))return;if(e.key==='Escape')setMobileComposer(false);if(e.key==='Tab'){const controls=Array.from(composerPanel.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea,select,summary')||[]).filter(el=>el.getClientRects().length);const first=controls[0],last=controls.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}};
     window.addEventListener('keydown',key);return()=>{document.body.style.overflow=overflow;window.removeEventListener('keydown',key);previous?.focus({preventScroll:true});};
   },[mobileSheet]);
+  useEffect(()=>{if(!p.composeRequest)return;setShowComposer(true);setMobileComposer(true);requestAnimationFrame(()=>{if(composerPanel.current)composerPanel.current.scrollTop=0;});p.onComposeConsumed?.();},[p.composeRequest]);
   const preview = useRef<HTMLElement>(null);
   const closePreviewRef=useRef<()=>void>(()=>{});
   const items = useMemo(() => galleryItems(p.jobs, p.folder || 'unfiled','all','',sort), [p.jobs, p.folder, sort]);
@@ -223,9 +226,9 @@ export default function ProjectWorkspace(p: Props) {
       <div className="workspace-project-row">
        <div className="workspace-project-group">
         <button className="button secondary workspace-back" aria-label="Back to projects" onClick={p.onProjects} disabled={p.busy}><ArrowLeft size={16}/></button>
-        <ProjectPicker folders={p.folders} value={p.folder} recent={p.recentProjects||{}} order={p.projectOrder} disabled={p.busy} label="Current project" runningFolders={[...new Set(p.jobs.filter(j=>!j.hidden&&j.state==='running').map(j=>j.folder||''))]} onChange={p.onFolder} onCreate={name=>{if(!p.onNewProject)throw Error('Project creation unavailable.');p.onNewProject(name);}}/>
+        <ProjectPicker folders={p.folders} value={p.folder} recent={p.recentProjects||{}} order={p.projectOrder} disabled={p.busy} navigation label="Current project" runningFolders={[...new Set(p.jobs.filter(j=>!j.hidden&&j.state==='running').map(j=>j.folder||''))]} onChange={p.onFolder} onCreate={name=>{if(!p.onNewProject)throw Error('Project creation unavailable.');p.onNewProject(name);}}/>
        </div>
-       <details className="workspace-view-menu"><summary>View <ChevronDown size={15}/></summary>         <div className="workspace-view-tools">
+       <details className="workspace-view-menu"><summary aria-label="Sort and layout"><span>View</span> <ChevronDown size={15}/></summary>         <div className="workspace-view-tools">
           {<label className="local-scene-layout">Sort<select aria-label="Sort scenes" value={sort} onChange={e=>{const next=e.target.value as GallerySort;setSort(next);setLimit(PAGE_SIZE);try{localStorage.setItem('pocket-workspace-sort',next);}catch{}}}><option value="scene">Scene order</option><option value="oldest">Oldest first</option><option value="newest">Newest first</option></select></label>}
           {<label className="local-scene-layout">Layout<select aria-label="Scene layout" value={sceneColumns} onChange={e=>{setSceneColumns(e.target.value);try{localStorage.setItem('pocket-scene-columns',e.target.value);}catch{}}}><option value="auto">Auto</option><option value="1">List</option><option value="2">2 columns</option><option value="3">3 columns</option><option value="4">4 columns</option></select></label>}
          </div>

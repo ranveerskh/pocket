@@ -52,3 +52,11 @@
 .global-queue-strip .queue-strip-preview span{font-size:13px;font-weight:600}
 .global-queue-strip .queue-strip-preview small{font-size:10px;font-weight:400}
 @media(max-width:360px){.global-queue-strip>button{padding-inline:6px;gap:4px}.global-queue-strip .queue-strip-project svg:last-child{display:none}}
+/* Compact project controls retain their accessible names on small screens. */
+.project-picker-controls{display:flex;align-items:stretch;gap:4px;min-width:0;flex:1}
+.project-picker-controls .project-picker{min-width:0;flex:1}
+.project-picker-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;min-height:40px;padding:0;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);cursor:pointer}
+.project-picker-icon:disabled{opacity:.4;cursor:default}
+.project-workspace .workspace-project-group{gap:4px}
+@media(max-width:380px){.project-workspace .workspace-back{flex-basis:34px!important}.project-picker-icon{flex-basis:34px}.project-workspace .workspace-view-menu>summary{padding-inline:8px}}
+@media(max-width:380px){.project-workspace .workspace-view-menu>summary span{display:none}.project-workspace .workspace-view-menu>summary{width:38px;min-width:38px;padding:0}}

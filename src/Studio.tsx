@@ -76,6 +76,7 @@ export default function Studio(){
  const theme=useTheme();
  const [mediaProject,setMediaProject]=useState('');
  const [focusJobKey,setFocusJobKey]=useState('');
+ const [composeRequest,setComposeRequest]=useState(0);
  const [projectColumns,setProjectColumns]=useState(()=>{
   try{
    const saved=JSON.parse(localStorage.getItem('pocket-project-columns')||'{}');
@@ -267,7 +268,7 @@ export default function Studio(){
   }
   markProject(id);return true;
  }
- function newProject(name:string){const folder={id:localId(),name};vault.saveProjectChanges({jobs:vault.jobs,folders:[...vault.folders,folder],characters:vault.characters,characterIds:vault.characterIds});chooseProject(folder.id);}
+ function newProject(name:string){const folder={id:localId(),name};vault.saveProjectChanges({jobs:vault.jobs,folders:[...vault.folders,folder],characters:vault.characters,characterIds:vault.characterIds});if(!chooseProject(folder.id))throw Error('Project created, but the previous draft needs attention before switching.');setSingleOverride(false);setTab(composerMode.bulk?'bulk':'create');setComposeRequest(n=>n+1);}
  function navigate(next:string){setNavigationKey(value=>value+1);setTab(next);}
 
  const lockedForSubmit=busy||refBusy||checking||bulkState.adding||bulkCancelBusy||queuePause.busy;
@@ -311,6 +312,8 @@ export default function Studio(){
    onFocusConsumed={()=>setFocusJobKey('')}
    onFolder={id=>{setSingleOverride(false);chooseProject(id);}}
    navigationKey={navigationKey}
+   composeRequest={composeRequest}
+   onComposeConsumed={()=>setComposeRequest(0)}
    recentProjects={recent}
    projectOrder={projectOrder}
    onNewProject={newProject}
@@ -396,7 +399,7 @@ export default function Studio(){
   <SettingsGroup title="Erase this device’s app data"><EraseDeviceSettings disabled={busy||refBusy||galleryBusy||bulkState.adding||!!localMedia.copying}/></SettingsGroup>
   </div>
  </section>}
- {(tab==='library'||tab==='private'&&privateOpen)&&<Gallery projectColumns={projectColumns} onBusy={setGalleryBusy} currentBase={base} key={tab+'-'+mediaProject} initialFolder={mediaProject||undefined} privateView={tab==='private'&&privateOpen} onClosePrivate={()=>{setPrivateOpen(false);setTab('library');void vault.lock().catch(e=>setMessage(e.message));}} vault={vault} busy={busy||!!active} onReuse={reuse} onReference={useAsReference} onCreate={openCreate} onOpenProject={mediaProject?undefined:openProject}/>}
+ {(tab==='library'||tab==='private'&&privateOpen)&&<Gallery projectColumns={projectColumns} onBusy={setGalleryBusy} currentBase={base} key={tab+'-'+mediaProject} initialFolder={mediaProject||undefined} privateView={tab==='private'&&privateOpen} onClosePrivate={()=>{setPrivateOpen(false);setTab('library');void vault.lock().catch(e=>setMessage(e.message));}} vault={vault} busy={busy||!!active} onReuse={reuse} onReference={useAsReference} onCreate={openCreate} onNewProject={newProject} onOpenProject={mediaProject?undefined:openProject}/>}
 
  <CompletionAlerts showPreferences={tab==='settings'} jobs={jobs} loaded={vault.loaded} locked={vault.legacyLocked} onOpen={()=>{setPrivateOpen(false);setTab('library');}}/><footer className="footer"><button className="footer-brand" disabled={refBusy||galleryBusy} onClick={()=>setPrivatePrompt(true)}>POCKET STUDIO · VERSION 10.3.2</button></footer></main><QueueStrip jobs={jobs} onOpen={target=>{if(openProject(target.folder))setFocusJobKey(target.batchId?target.batchId+':'+target.batchIndex:target.id);}} onPreview={target=>{if(openProject(target.folder))setFocusJobKey(target.batchId?target.batchId+':'+target.batchIndex:target.id);}} onProject={target=>{openProject(target.folder);}}/>{privatePrompt&&<PrivateAccess vault={vault} onClose={()=>setPrivatePrompt(false)} onOpen={()=>{setPrivatePrompt(false);setPrivateOpen(true);setTab('private');}}/>}</div></DeviceLibraryProvider>;
 }

@@ -18,7 +18,7 @@ import {galleryItems,creationLabel,creationTitle,localId,type GallerySort} from 
 type Vault=ReturnType<typeof useGalleryStore>;
 const sceneTitle=(j:Job)=>creationTitle(j)!==(j.basePrompt||j.prompt).trim()?' — '+creationTitle(j):'';
 const media=(j:Job,download=false)=>resolveMediaURL(j.base,j.files?.[0]||{filename:''},download);
-export default function Gallery({projectColumns,onBusy,currentBase,vault,onReuse,onReference,onCreate,onOpenProject,initialFolder,busy,privateView=false,onClosePrivate}:{projectColumns:{phone:number;laptop:number};onBusy:(busy:boolean)=>void;currentBase:string;privateView?:boolean;onClosePrivate:()=>void;vault:Vault;onReuse:(j:Job)=>void;onReference:(j:Job)=>void;onCreate:(project?:string)=>void;onOpenProject?:(project:string)=>void;initialFolder?:string;busy:boolean}){
+export default function Gallery({projectColumns,onBusy,currentBase,vault,onReuse,onReference,onCreate,onNewProject,onOpenProject,initialFolder,busy,privateView=false,onClosePrivate}:{projectColumns:{phone:number;laptop:number};onBusy:(busy:boolean)=>void;currentBase:string;privateView?:boolean;onClosePrivate:()=>void;vault:Vault;onReuse:(j:Job)=>void;onReference:(j:Job)=>void;onCreate:(project?:string)=>void;onNewProject:(name:string)=>void;onOpenProject?:(project:string)=>void;initialFolder?:string;busy:boolean}){
  const localMedia=useDeviceMedia();
  const latestVault=useRef(vault);latestVault.current=vault;
  const projectDeleteRunning=useRef(false),projectDialog=useRef<HTMLElement>(null);
@@ -49,7 +49,7 @@ export default function Gallery({projectColumns,onBusy,currentBase,vault,onReuse
  },[deleteProjectIds.length]);
  useEffect(()=>{if(!item)return;function key(e:KeyboardEvent){if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;if(e.key==='Escape')setSelected(null);if(e.key==='ArrowRight'&&index<visible.length-1)setSelected(visible[index+1].id);if(e.key==='ArrowLeft'&&index>0)setSelected(visible[index-1].id);}document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key);},[selected,index,visible.length]);
  async function pinSubmit(){setWorking(true);setError('');try{if(vault.locked)await vault.unlock(pin);else{if(pin!==confirm)throw new Error('PINs do not match.');await vault.setPin(pin);}if(pendingHide){const target=jobs.find(j=>j.id===pendingHide);if(target)await localMedia.setHidden(target,true);setJobs(prev=>prev.map(j=>j.id===pendingHide?{...j,hidden:true,visibilityChangedAt:Math.max(Date.now(),(j.visibilityChangedAt||0)+1),folder:undefined}:j));setPendingHide(null);setSelected(null);}setPin('');setConfirm('');setPinAction('');}catch(e){setError((e as Error).message);}finally{setWorking(false);}}
- function addFolder(){if(!name.trim())return;const id=localId();setFolders(prev=>[...prev,{id,name:name.trim().slice(0,60)}]);setFolder(id);setName('');setNewFolder(false);onOpenProject?.(id);}
+ function addFolder(){if(!name.trim())return;try{onNewProject(name.trim().slice(0,60));setName('');setNewFolder(false);}catch(e){setError((e as Error).message);}}
  function deleteFolder(id:string){setJobs(prev=>prev.map(j=>j.folder===id?{...j,folder:undefined}:j));setFolders(prev=>prev.filter(f=>f.id!==id));if(folder===id)setFolder('all');}
  function deleteProjects(){
   if(projectControlsBlocked||projectDeleteRunning.current||!deleteProjectIds.length)return;
